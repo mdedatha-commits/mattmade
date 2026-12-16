@@ -11,8 +11,8 @@ header a{color:inherit;margin-left:auto}
 button,input{font:inherit;border-radius:5px;min-height:48px;padding:10px 18px;border:1px solid #bfaf93}
 button{background:#153d31;color:white;cursor:pointer;touch-action:manipulation}
 button:disabled{opacity:.65}
-form{margin:10vh auto;width:min(92%,360px)}
-form input,form button{display:block;width:100%;margin:6px 0 18px}
+#login{margin:10vh auto;width:min(92%,400px)}
+#login h2{font:normal 32px Georgia,serif}
 #board{max-width:1380px;width:94%;margin:auto}
 nav{background:#f8f2e8;padding:14px 0;position:sticky;top:0;flex-wrap:wrap;border-bottom:1px solid #c4b59b}
 nav [aria-pressed=false],#logout{background:transparent;color:inherit}
@@ -30,15 +30,15 @@ article span{min-width:85px;font-weight:600;font-size:16px}
 @media(max-width:780px){header,nav,article{flex-wrap:wrap;gap:8px}article div{flex:1}article section{flex-basis:100%}header b{font-size:23px}button{padding:8px 12px}}
 </style></head><body>
 <header><b>mattmade</b> Bartender <a href="./">Menu</a><button hidden id="logout">Sign out</button></header>
-<form id="login">
-<h2>Bar sign in</h2>
-<label>Email<input type="email" autocomplete="username" required id="email"></label>
-<label>Password<input type="password" autocomplete="current-password" required id="password"></label>
-<button>Sign in</button><p role="alert" id="error"></p>
-</form>
+<section id="login">
+<h2>Bar access</h2>
+<p id="instructions" role="status">Checking this device…</p>
+<p role="alert" id="error"></p>
+<button id="retry" hidden>Try again</button>
+</section>
 <main hidden id="board">
 <nav><button id="queue" aria-pressed="true">Queue</button><button id="done" aria-pressed="false">Completed</button>
 <span id="connection" role="status">Connecting…</span><button id="refresh">Refresh</button></nav>
 <p role="alert" id="problem"></p>
 <div id="rows"></div></main>
-<script src="./config.js"></script><script src="./supabase.js"></script><script src="./bar.js"></script></body></html>
+<script src="./config.js"></script><script src="./supabase.js"></script><script src="./bar.js?v=2"></script></body></html>

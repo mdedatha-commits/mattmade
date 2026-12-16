@@ -1,13 +1,16 @@
 (()=>{
  const names={6:'The Discretionary',43:'Hello Tea',103:'Bamboo Grove',25:'Hoji Negroni',61:'Oolonging for You',42:'Gochujang Paloma',77:'Taisho Era',242:'Cigarettes After Sex',long0:'Toki Highball',long1:'Yuzu Highball',long2:'Cherry Highball'};
  const $=id=>document.getElementById(id);
+ let invitation=new URLSearchParams(location.hash.slice(1)).get('pair');
+ if(location.hash)history.replaceState(null,'',location.pathname);
  const {url,key}=window.eventConfig;
+ const prompt='Scan your private bartender QR code with this device to open the queue.';
  if(!url||!key){
   $('error').textContent='Connect your Supabase project in config.js first.';
-  $('login').onsubmit=e=>e.preventDefault();
+  $('instructions').textContent='';
   return
  }
- const db=supabase.createClient(url,key,{auth:{storageKey:'mattmade-staff-'+url,storage:sessionStorage,detectSessionInUrl:false}});
+ const db=supabase.createClient(url,key,{auth:{storageKey:'mattmade-staff-'+url,detectSessionInUrl:false}});
  let orders=[],completed=false,loaded=false,live=false,reading=false,again=false,timer,lastRead;
  const sending=new Set();
  function render(){
@@ -72,15 +75,28 @@
  function clear(){
   loaded=false;clearInterval(timer);db.removeAllChannels();
   orders=[];lastRead=null;live=false;$('rows').replaceChildren();
+  $('instructions').textContent=prompt;
+  $('problem').textContent='';
+  $('connection').textContent='Connecting…';
+  $('queue').textContent='Queue';
+  $('done').textContent='Completed';
   $('login').hidden=false;$('board').hidden=$('logout').hidden=true
  }
  async function logout(){
+  invitation=null;
   clear();
-  await db.auth.signOut({scope:'local'})
+  const {error}=await db.auth.signOut({scope:'local'});
+  if(error){
+   $('error').textContent='Sign out could not finish. Reconnect and try again.';
+   $('retry').hidden=false;$('retry').onclick=logout
+  }else{
+   $('error').textContent='';$('retry').hidden=true
+  }
  }
  async function enter(){
   const {data,error}=await db.rpc('is_bartender');
-  if(error||data!==true){await logout();throw Error('Access denied')}
+  if(error)throw error;
+  if(data!==true){await logout();throw Error('Access denied')}
   loaded=true;
   $('login').hidden=true;$('board').hidden=$('logout').hidden=false;
   reload();
@@ -96,19 +112,42 @@
  $('done').onclick=()=>{completed=true;render();window.scrollTo(0,0)};
  $('refresh').onclick=()=>{$('problem').textContent='';reload()};
  $('logout').onclick=logout;
- $('login').onsubmit=async e=>{
-  e.preventDefault();
-  const b=e.target.querySelector('button');
-  b.disabled=true;$('error').textContent='';
+ async function connect(){
+  $('retry').hidden=true;
+  $('error').textContent='';
+  $('instructions').textContent='Checking this device…';
   try{
-   const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
+   const {data:{session},error}=await db.auth.getSession();
    if(error)throw error;
+   if(!session){
+    if(!invitation){$('instructions').textContent=prompt;return}
+    const res=await fetch(url+'/functions/v1/bar-access',{
+     method:'POST',headers:{apikey:key,'Content-Type':'application/json'},
+     body:JSON.stringify({invite:invitation}),signal:AbortSignal.timeout(15000)
+    });
+    if(res.status===403){
+     invitation=null;
+     $('instructions').textContent=prompt;
+     $('error').textContent='This invitation is invalid.';
+     return
+    }
+    if(!res.ok)throw Error('Could not connect');
+    const {token_hash}=await res.json();
+    if(!token_hash)throw Error('Missing link');
+    const result=await db.auth.verifyOtp({type:'email',token_hash});
+    if(result.error||!result.data.session)throw Error('Could not pair')
+   }
+   invitation=null;
    await enter()
-  }catch{$('error').textContent='Unable to sign in. Check your connection and bartender access.'}
-  finally{b.disabled=false;$('password').value=''}
- };
+  }catch{
+   $('instructions').textContent=prompt;
+   $('error').textContent='Could not connect to the bar. Check your connection and try again.';
+   $('retry').onclick=connect;
+   $('retry').hidden=false
+  }
+ }
  db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')clear()});
- db.auth.getSession().then(({data})=>{if(data.session&&!loaded)return enter()}).catch(()=>{$('error').textContent='Please sign in again.'});
+ connect();
  addEventListener('online',reload);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)reload()})
 })();
