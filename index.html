@@ -1753,7 +1753,15 @@ function detail(i,fromQuiz=false,source=null,dir=0){
    const {token}=stored;
    if(active?.token!==token)active=stored;
    refreshDock();
-   const result=stored.drinks&&manual?await call('submit_event_order',stored):await call('event_receipt',{token});
+   // Recover an accepted older order, but never resend a multi-drink draft.
+   const legacy=stored.drinks&&(Object.keys(stored.drinks).length!==1||Object.values(stored.drinks)[0]!==1);
+   const result=stored.drinks&&manual&&!legacy?await call('submit_event_order',stored):await call('event_receipt',{token});
+   if(legacy&&result===null){
+    await receipt(old=>old?.token===token?null:old);
+    active=null;failed=false;
+    if(manual)notice('Please select one drink and confirm your order again.');
+    return
+   }
    if(!result?.number)throw Error('Unconfirmed');
    active={token,...result};
    failed=false;
@@ -1781,33 +1789,10 @@ function detail(i,fromQuiz=false,source=null,dir=0){
    <form id="orderForm">
    <label for="guestName">Name or nickname</label>
    <input id="guestName" required maxlength="40" autocomplete="nickname" pattern=".*\\S.*">
-   <div id="lines"></div><select id="another" aria-label="Add another drink"></select>
-   <p class="reason">Confirm to get your pickup ticket. You can have one open ticket at a time.</p>
+   <p class="reason">One drink per order. You can order again once your drink is served.</p>
    <button id="confirmOrder" class="mainAction">Confirm order ${icon('next')}</button>
    <button type="button" id="backToDrink" class="smallLink">${icon('prev')} Back to drink</button></form></div>`,'ticket reviewOrder');
   const drinks={[drink.key]:1};
-  function render(){
-   const extra=$('another');
-   extra.replaceChildren(new Option('+ Add another drink',''));
-   $('lines').replaceChildren();
-   for(const d of all){
-    if(!drinks[d.key]){extra.add(new Option(d.name,d.key));continue}
-    const label=document.createElement('label'),qty=document.createElement('select');
-    label.className='qty';label.textContent=d.name;
-    qty.setAttribute('aria-label',d.name+' quantity');
-    for(let n=1;n<=10;n++)qty.add(new Option('× '+n,n));
-    if(Object.keys(drinks).length>1)qty.add(new Option('Remove','0'));
-    qty.value=drinks[d.key];
-    qty.onchange=()=>{
-     if(+qty.value)drinks[d.key]=+qty.value;
-     else{delete drinks[d.key];render()}
-    };
-    label.append(qty);$('lines').append(label)
-   }
-   extra.hidden=extra.options.length===1
-  }
-  render();
-  $('another').onchange=e=>{if(e.target.value){drinks[e.target.value]=1;render()}};
   $('backToDrink').onclick=()=>{detail(drink.i,fromMatch,null,-1);sheet.scrollTop=offset};
   $('orderForm').onsubmit=async e=>{
    e.preventDefault();
