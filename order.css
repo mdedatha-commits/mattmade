@@ -6,3 +6,12 @@
 #confirmOrder:disabled{opacity:.7}
 #sheet #orderState{font-weight:bold;color:#f5d597}
 #sheet #retryDetails{white-space:pre-line;margin:16px 0}
+
+#ticketDock.ready{background:#78392a}
+#ticketDock.ready em{color:#fff9ec;font-style:normal;font-weight:600}
+#sheet.readyTicket .stub{background:radial-gradient(ellipse at top,#83452e,#552819)}
+#sheet.readyTicket .ongoingNote{color:#15372c;font-size:27px}
+#alertControls:not(:empty){margin:0 auto 16px}
+#alertControls p,.reviewOrder .iosNotice{font-size:15px;line-height:1.4;text-align:center;color:#675234}
+.reviewOrder .iosNotice{margin:0 auto 15px}
+#enablePush{font:16px var(--sans);padding:8px 14px;border:1px solid #b8a582;border-radius:3px;min-height:44px;margin-top:8px}

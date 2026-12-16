@@ -83,6 +83,21 @@ body:has(#book[open]){overflow:hidden}
  .book .source{margin-top:10px}
  .recipeGrid{margin-top:15px}
 }
+article[data-status=Ready]{border-color:#1c6c48;background:#eaf3e8}
+article[data-status=Ready] span{color:#1b6746}
+article[data-status=Preparing]>button{background:#884529}
+.summary{padding:10px 0 36px}
+.summary h2{font:normal 34px Georgia,serif;margin:14px 0 4px}
+.summary p{color:#6e5840;margin:0}
+.counts,.rankings{display:grid;gap:14px;margin:21px 0;grid-template-columns:repeat(4,minmax(0,1fr))}
+.counts>div,.ranking{background:#fffdf7;padding:18px 22px;border-radius:5px;border:1px solid #deceb7}
+.counts dd{font:36px Georgia,serif;margin:6px 0 0}
+.counts>div:nth-child(3){color:#fffaee;background:#174032;border-color:#174032}
+.rankings{grid-template-columns:1fr 1fr;align-items:start}
+.ranking h3{margin:0 0 10px;font:normal 25px Georgia,serif}
+.ranking>div{display:flex;justify-content:space-between;gap:12px;padding:11px 0;overflow-wrap:anywhere;background:linear-gradient(to right,#bd8f4c var(--portion),#ede5d7 var(--portion)) left bottom / 100% 2px no-repeat}
+@media (max-width:1080px){nav{gap:8px}nav button{padding:8px 11px}#connection{font-size:14px}}
+@media (max-width:760px){.counts,.rankings{gap:8px}.counts{grid-template-columns:1fr 1fr}.rankings{grid-template-columns:1fr}.counts>div{padding:10px 16px}.counts dd{font-size:28px}}
 </style></head><body>
 <header><b>mattmade</b> Bartender <a href="./">Menu</a><button hidden id="logout">Sign out</button></header>
 <section id="login">
@@ -93,6 +108,7 @@ body:has(#book[open]){overflow:hidden}
 </section>
 <main hidden id="board">
 <nav><button id="queue" aria-pressed="true">Queue</button><button id="done" aria-pressed="false">Completed</button>
+<button id="summary" aria-pressed="false">Summary</button>
 <button id="recipes" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21"/></svg>Recipes</button>
 <span id="connection" role="status">Connecting…</span><button id="refresh">Refresh</button></nav>
 <p role="alert" id="problem"></p>
@@ -101,4 +117,4 @@ body:has(#book[open]){overflow:hidden}
 <div class="bookTop"><button id="allRecipes">‹ Recipes</button><span id="bookContext"></span><button id="closeBook" autofocus>Close</button></div>
 <div id="bookContent"></div>
 </dialog>
-<script src="./config.js"></script><script src="./supabase.js"></script><script src="./bar.js?v=3"></script></body></html>
+<script src="./config.js"></script><script src="./supabase.js"></script><script src="./bar.js?v=4"></script></body></html>

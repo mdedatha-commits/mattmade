@@ -70,9 +70,9 @@
   const ingredients=node('section'),method=node('section'),dl=node('dl'),ol=node('ol');
   for(const [measure,label] of part.items){
    const row=node('div');
-   row.append(node('dt',label),node('dd',measure));dl.append(row)
+   row.append(node('dt',label),node('dd',ounces(measure)));dl.append(row)
   }
-  for(const step of part.steps)ol.append(node('li',step));
+  for(const step of part.steps)ol.append(node('li',ounces(step)));
   const tag=isPrep?'h4':'h3';
   ingredients.append(node(tag,'Ingredients'),dl);
   method.append(node(tag,isPrep?'Method':'To serve'),ol);
@@ -99,7 +99,7 @@
   const card=cards[id];
   content.append(node('p',card.serve,'serve'),recipeGrid(card));
   if(card.alert)content.append(node('p',card.alert,'allergy'));
-  if(card.note)content.append(node('p',card.note,'note'));
+  if(card.note)content.append(node('p',ounces(card.note),'note'));
   for(const part of card.prep){
    const prep=node('details');
    prep.append(node('summary','Prep · '+part.title),recipeGrid(part,true));
@@ -117,15 +117,72 @@
   const box=book.getBoundingClientRect();
   if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)book.close()
  });
+ // The catalogue uses a 30 ml bar measure per fluid ounce.
+ function ounces(text){
+  const fractions=['','¹⁄₁₂','⅙','¼','⅓','⁵⁄₁₂','½','⁷⁄₁₂','⅔','¾','⅚','¹¹⁄₁₂'];
+  return text.replace(/(\d+(?:\.\d+)?)\s*ml\b/gi,(_,measure)=>{
+   const parts=Math.round(Number(measure)/2.5);
+   if(!parts||Math.abs(parts*2.5-Number(measure))>.001)return (Number(measure)/30).toFixed(2)+' oz';
+   return (Math.floor(parts/12)||'')+fractions[parts%12]+' oz'
+  })
+ }
+ let summarizing=false;
+ function tally(map,name,count){
+  map.set(name,(map.get(name)||0)+count)
+ }
+ function ranking(title,totals){
+  const group=node('section',null,'ranking');
+  group.append(node('h3',title));
+  const entries=[...totals].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+  for(const [label,total] of entries){
+   const line=node('div');
+   line.style.setProperty('--portion',(100*total/entries[0][1])+'%');
+   line.append(node('bdi',label),node('strong',total));
+   group.append(line)
+  }
+  return group
+ }
+ function renderSummary(rows){
+  const states={Pending:0,Preparing:0,Ready:0,Served:0};
+  const drinks=new Map(),guests=new Map();
+  let pours=0;
+  for(const order of orders){
+   states[order.status]++;
+   for(const [id,count] of Object.entries(order.items)){
+    pours+=count;
+    tally(drinks,names[id]||'Other',count);
+    tally(guests,order.guest,count)
+   }
+  }
+  const dashboard=node('section',null,'summary');
+  dashboard.append(node('h2','Event summary'));
+  const count=(n,label)=>n+' '+label+(n===1?'':'s');
+  dashboard.append(node('p',count(pours,'drink')+' ordered · '+count(orders.length,'ticket')+' · '+count(guests.size,'distinct name')));
+  const counts=node('dl',null,'counts');
+  for(const [label,count] of Object.entries(states)){
+   const block=node('div');
+   block.append(node('dt',label),node('dd',count));
+   counts.append(block)
+  }
+  dashboard.append(counts);
+  if(orders.length){
+   const groups=node('div',null,'rankings');
+   groups.append(ranking('Drinks ordered',drinks),ranking('Drinks by guest name',guests));
+   dashboard.append(groups)
+  }else dashboard.append(node('p','Your first order will appear here.'));
+  rows.append(dashboard)
+ }
  function render(){
   const open=orders.filter(o=>o.status!=='Served'),served=orders.filter(o=>o.status==='Served').reverse();
   $('queue').textContent='Queue · '+open.length;
   $('done').textContent='Completed · '+served.length;
-  $('queue').setAttribute('aria-pressed',!completed);
-  $('done').setAttribute('aria-pressed',completed);
+  $('queue').setAttribute('aria-pressed',!completed&&!summarizing);
+  $('done').setAttribute('aria-pressed',completed&&!summarizing);
+  $('summary').setAttribute('aria-pressed',summarizing);
   const list=completed?served:open;
   const rows=$('rows');
   rows.replaceChildren();
+  if(summarizing)return renderSummary(rows);
   if(!list.length)rows.textContent=completed?'No completed orders yet.':'No open tickets.';
   for(const o of list){
    const a=document.createElement('article');
@@ -145,7 +202,7 @@
    a.querySelector('span').textContent=o.status;
    if(!completed){
     const button=document.createElement('button');
-    button.textContent=o.status==='Pending'?'Start preparing':'Mark served';
+    button.textContent=({Pending:'Start preparing',Preparing:'Mark ready',Ready:'Mark served'})[o.status];
     button.disabled=sending.has(o.number);
     button.onclick=()=>advance(o,button);
     a.append(button)
@@ -183,7 +240,7 @@
   finally{reading=false;if(again){again=false;reload()}}
  }
  function clear(){
-  resetBook();
+  resetBook();summarizing=completed=false;
   loaded=false;clearInterval(timer);db.removeAllChannels();
   orders=[];lastRead=null;live=false;$('rows').replaceChildren();
   $('instructions').textContent=prompt;
@@ -220,8 +277,9 @@
     if(live)reload()
    })
  }
- $('queue').onclick=()=>{completed=false;render();window.scrollTo(0,0)};
- $('done').onclick=()=>{completed=true;render();window.scrollTo(0,0)};
+ $('summary').onclick=()=>{summarizing=true;render();window.scrollTo(0,0)};
+ $('queue').onclick=()=>{summarizing=false;completed=false;render();window.scrollTo(0,0)};
+ $('done').onclick=()=>{summarizing=false;completed=true;render();window.scrollTo(0,0)};
  $('refresh').onclick=()=>{$('problem').textContent='';reload()};
  $('logout').onclick=logout;
  async function connect(){

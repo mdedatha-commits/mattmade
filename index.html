@@ -1283,7 +1283,7 @@ html.locked{overflow:hidden;overscroll-behavior:none}
  .tipNote{padding-top:10px;margin-bottom:12px}
 }
 </style>
-<link rel="stylesheet" href="./order.css"><script src="./config.js"></script></head>
+<link rel="stylesheet" href="./order.css?v=2"><link rel="manifest" href="./menu.webmanifest"><link rel="apple-touch-icon" href="./mattmade-192.png"><script src="./config.js"></script></head>
 <body>
 <div id="stationery" aria-hidden="true"></div>
 <header><div class="wrap">
@@ -1691,13 +1691,92 @@ function detail(i,fromQuiz=false,source=null,dir=0){
  function summary(items){
   return all.filter(d=>items[d.key]).map(d=>items[d.key]+' × '+d.name).join('\n')
  }
+ const originalTitle=document.title;
+ const canPush='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+ const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const pushKey='BOGb8eYO4qc39kD5FKUniJQeHc5OxhuCC49N3OBNNGo2aSb7b-TxkFwOxDrhICK2DWu0T-N1tQhnpVtWx55XJoI';
+ let registration,subscribing=false;
+ async function enableAlerts(ticket,manual){
+  if(!canPush||subscribing||ticket.alerts||!['Pending','Preparing'].includes(ticket.status))return;
+  if(!manual&&Notification.permission!=='granted')return;
+  subscribing=true;
+  const current=()=>active?.token===ticket.token&&['Pending','Preparing'].includes(active.status);
+  let error='';
+  try{
+   if(manual&&Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return;
+   if(!current())return;
+   if($('enablePush'))$('enablePush').disabled=true;
+   const reg=await registration;
+   if(!reg)throw Error('Service worker unavailable');
+   const bytes=Uint8Array.from(atob(pushKey.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+   const device=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+   if(!current())return;
+   if(!await call('watch_pickup',{token:ticket.token,device:device.toJSON()}))throw Error('Alert unavailable');
+   await receipt(old=>old?.token===ticket.token?{...old,alerts:true}:old);
+   if(current())active.alerts=true
+  }catch{
+   error='Phone alert unavailable. Keep this menu open for your pickup alert.'
+  }finally{
+   subscribing=false;
+   if(current())alertControls(error)
+  }
+ }
+ function alertControls(error=''){
+  const area=$('alertControls');
+  if(!area||!active)return;
+  area.replaceChildren();
+  if(!['Pending','Preparing'].includes(active.status))return;
+  const text=document.createElement('p');
+  area.append(text);
+  if(active.alerts&&canPush&&Notification.permission==='granted'){
+   text.textContent='Phone alerts on for this ticket.';return
+  }
+  text.textContent=error||'Keep this menu open for a pickup alert.';
+  if(!canPush||Notification.permission==='denied')return;
+  const btn=document.createElement('button');
+  btn.type='button';btn.id='enablePush';btn.disabled=subscribing;
+  btn.textContent=subscribing?'Enabling alerts…':'Notify me on this device';
+  btn.onclick=()=>enableAlerts(active,true);
+  area.append(btn)
+ }
+ async function alertReady(){
+  if(!active||active.status!=='Ready'||document.hidden)return;
+  const ticket=active;
+  if(ticket.seen)return;
+  ticket.seen=true;
+  let first=false;
+  await receipt(old=>{
+   if(old?.token!==ticket.token||old.seen)return old;
+   first=true;return {...old,seen:true}
+  }).catch(()=>{first=true});
+  if(!first||active?.token!==ticket.token||active.status!=='Ready')return;
+  showTicket();
+  if(!ticket.alerts){
+   try{
+    if($('sound').getAttribute('aria-pressed')==='true'){
+     const bell=$('chime');bell.currentTime=0;bell.play().catch(()=>{})
+    }
+    navigator.vibrate?.([160,90,160])
+   }catch{}
+  }
+ }
+ if(canPush&&configured){
+  registration=navigator.serviceWorker.register('./ready-worker.js',{scope:'./'})
+   .then(()=>navigator.serviceWorker.ready).catch(()=>null);
+  navigator.serviceWorker.addEventListener('message',e=>{
+   if(e.data?.type==='pickup')sync()
+  })
+ }
  function refreshDock(){
+  const ready=active?.status==='Ready';
+  dock.classList.toggle('ready',ready);
+  document.title=ready?'Ready · Ticket #'+active.number+' · mattmade':originalTitle;
   const height=dock.offsetHeight;
   dock.hidden=!active;
   view.innerHTML=active?'<span></span><em></em><span>View '+icon('open')+'</span>':'';
   if(active){
    view.firstChild.textContent=active.number?'Ticket '+active.number:'Your order';
-   view.children[1].textContent=busy?'Checking…':failed?'Check connection':active.status||'Retry'
+   view.children[1].textContent=ready?'Ready for pickup':busy&&!active.number?'Checking…':failed?'Check connection':active.status||'Retry'
   }
   if(sheet.open&&returnY>0){
    returnY=Math.max(0,returnY+dock.offsetHeight-height);
@@ -1723,6 +1802,7 @@ function detail(i,fromQuiz=false,source=null,dir=0){
    <p id="orderState"></p><p id="orderGuest"></p><p id="orderItems" style="white-space:pre-line"></p></div>
    <div class="pickupBody">
     <p class="ongoingNote" role="status"></p>
+    <div id="alertControls" aria-live="polite"></div>
     <aside class="tipNote"><p>Wanna tip the bartender?</p>
     <p>E-transfer to <strong>mattdedatha@gmail.com</strong> or any other email you have for me.</p></aside>
     <button class="mainAction" onclick="sheet.close()">Back to menu</button>
@@ -1731,8 +1811,10 @@ function detail(i,fromQuiz=false,source=null,dir=0){
   $('orderState').textContent=active.status+(failed?' · Reconnecting…':'');
   $('orderGuest').textContent=active.guest;
   $('orderItems').textContent=summary(active.items);
-  const served=active.status==='Served';
-  sheet.querySelector('.ongoingNote').textContent=served?'Served. Enjoy!':ongoing?'You already have an ongoing ticket.':'Order received. Listen for your number.';
+  const served=active.status==='Served',ready=active.status==='Ready';
+  sheet.classList.toggle('readyTicket',ready);
+  alertControls();
+  sheet.querySelector('.ongoingNote').textContent=ready?'Your drink is ready! Pick it up at the bar.':served?'Served. Enjoy!':ongoing?'You already have an ongoing ticket.':'Order received. Listen for your number.';
   $('collected').hidden=!served;
   $('collected').style.display=served?'':'none';
   $('collected').onclick=async()=>{
@@ -1763,9 +1845,12 @@ function detail(i,fromQuiz=false,source=null,dir=0){
     return
    }
    if(!result?.number)throw Error('Unconfirmed');
-   active={token,...result};
+   active={token,...result,alerts:stored.alerts,seen:stored.seen};
    failed=false;
-   if(stored.drinks)await receipt(old=>old?.token===token?{token}:old)
+   if(stored.drinks){
+    await receipt(old=>old?.token===token?{token}:old);
+    enableAlerts(active,false)
+   }
   }catch{
    failed=true
   }finally{
@@ -1777,6 +1862,7 @@ function detail(i,fromQuiz=false,source=null,dir=0){
    }else if(sheet.open&&sheet.classList.contains('pickup')&&(previous?.status!==active?.status||wasFailed!==failed)){
     if(active)showTicket();else sheet.close()
    }
+   if(!failed&&active?.status==='Ready')alertReady();
    if(button?.isConnected){button.disabled=false;button.textContent='Confirm order'}
   }
  }
@@ -1790,6 +1876,7 @@ function detail(i,fromQuiz=false,source=null,dir=0){
    <label for="guestName">Name or nickname</label>
    <input id="guestName" required maxlength="40" autocomplete="nickname" pattern=".*\\S.*">
    <p class="reason">One drink per order. You can order again once your drink is served.</p>
+   ${appleMobile&&!window.navigator.standalone&&!matchMedia('(display-mode: standalone)').matches?'<p class="iosNotice">For lock screen alerts on iPhone or iPad, use Share → Add to Home Screen and order from there.</p>':''}
    <button id="confirmOrder" class="mainAction">Confirm order ${icon('next')}</button>
    <button type="button" id="backToDrink" class="smallLink">${icon('prev')} Back to drink</button></form></div>`,'ticket reviewOrder');
   const drinks={[drink.key]:1};
@@ -1808,7 +1895,7 @@ function detail(i,fromQuiz=false,source=null,dir=0){
  view.onclick=()=>showTicket();
  if(configured){
   sync();
-  setInterval(()=>{if(!document.hidden&&active&&active.status!=='Served')sync()},10000);
+  setInterval(()=>{if(!document.hidden&&active&&active.status!=='Served')sync()},4000);
   addEventListener('pageshow',()=>sync());
   addEventListener('online',()=>sync());
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
