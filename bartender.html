@@ -28,6 +28,61 @@ article button{min-width:145px}
 article span{min-width:85px;font-weight:600;font-size:16px}
 [role=alert]{color:#913f28}
 @media(max-width:780px){header,nav,article{flex-wrap:wrap;gap:8px}article div{flex:1}article section{flex-basis:100%}header b{font-size:23px}button{padding:8px 12px}}
+nav{z-index:1}
+#recipes,.drinkLink,.book button{background:transparent;color:#153d31}
+#recipes{display:flex;align-items:center;gap:9px}
+#recipes svg{width:21px;height:21px}
+article .drinkLink{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;white-space:normal;min-width:0;width:100%;padding:6px 10px 6px 0;border:0}
+.drinkLink small{border-bottom:1px solid #b99b66;color:#76501b;white-space:nowrap;font:15px/1.5 system-ui}
+#recipes:hover,.drinkLink:hover,.book button:hover,summary:hover{background:#eee5d5}
+#book{width:min(920px,95vw);height:auto;max-height:92vh;max-height:92dvh;padding:0;border:none;background:#fffdf7;color:#16362b;border-radius:9px;box-shadow:0 20px 65px #14261c40;overscroll-behavior:contain}
+#book::backdrop{background:#091d18a6}
+body:has(#book[open]){overflow:hidden}
+.bookTop{position:sticky;z-index:1;top:0;background:#15382d;color:#fffdf7;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 22px}
+.bookTop button{border-color:#dfc3947a;color:#fffdf7;padding:8px 16px}
+.bookTop button:hover{background:#29533f}
+#bookContext{font-size:15px;color:#f5dbad;margin-right:auto}
+#bookContent{padding:24px 32px 26px}
+#bookTitle{font:normal clamp(30px,4vw,41px)/1.1 Georgia,serif;margin:0 0 6px;text-wrap:balance}
+.book h3,.book h4{font:650 13px/1.35 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.13em;color:#795321;margin:0 0 12px}
+.book p{margin:0}
+.book .serve{color:#63624e;font-size:16px}
+.recipeGrid{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);gap:30px;margin-top:21px}
+.recipeGrid dl,.recipeGrid ol{margin:0;padding:0}
+.recipeGrid dl>div{display:flex;gap:14px;justify-content:space-between;padding:6px 0;border-bottom:1px solid #e5dfce}
+.recipeGrid dt{overflow-wrap:anywhere}
+.recipeGrid dd{margin:0;text-align:right;font-weight:600;max-width:48%;font-variant-numeric:tabular-nums}
+.recipeGrid ol{list-style:none;counter-reset:steps}
+.recipeGrid li{position:relative;padding:3px 0 10px 34px;counter-increment:steps}
+.recipeGrid li:before{content:counter(steps);position:absolute;left:0;top:3px;border-radius:50%;width:24px;height:24px;background:#efeadc;color:#674615;font-size:15px;line-height:24px;text-align:center}
+.book .note,.book .allergy{font-size:15px;margin-top:12px}
+.book .note{color:#705328}
+.book .allergy{font-weight:600;color:#884329}
+.book details{margin-top:12px;background:#f7f2e7;border-radius:4px;padding:0 16px}
+.book details[open]{padding-bottom:14px}
+.book details .recipeGrid{margin-top:6px;gap:24px}
+.book summary{cursor:pointer;padding:13px 0;font-weight:600}
+.book .story{border-left:3px solid #b78a41;margin-top:22px;padding:2px 0 2px 18px}
+.story p{font:20px/1.42 Georgia,serif}
+.story h3{margin-bottom:6px}
+.book .source{margin-top:16px;color:#766a56;font-size:14px}
+.book .shelf{margin-top:22px}
+.shelf>div{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.shelf button{display:flex;justify-content:space-between;align-items:center;min-height:56px;gap:10px;font:21px Georgia,serif;text-align:left;border-color:#dacdb7}
+.shelf button:after{content:'›';color:#977233;font-size:25px}
+#bookContent>button{margin-top:20px}
+@media(max-width:960px){nav{gap:8px}nav button{padding:10px 12px}article{gap:11px}article div{width:18%}article .drinkLink{flex-wrap:wrap;gap:3px 10px}#bookContent{padding:20px 22px}}
+@media(max-width:690px){.recipeGrid,.shelf>div{grid-template-columns:1fr}.recipeGrid{gap:18px}#bookContent{padding:20px 16px}.bookTop{padding:8px 12px}.bookTop button{padding:6px 12px}#bookContext{font-size:13px}.book .story p{font-size:18px}#recipes svg{display:none}#connection{margin:0 auto 0 0}nav button{font-size:15px;padding:8px 9px}}
+.book summary{display:flex;align-items:center;gap:12px;list-style:none}
+.book summary::-webkit-details-marker{display:none}
+.book summary:before{content:'';width:8px;height:8px;border:solid #936528;border-width:0 2px 2px 0;flex-shrink:0;transform:rotate(-45deg)}
+.book details[open]>summary:before{transform:rotate(45deg)}
+@media(min-width:900px) and (max-height:820px){
+ #bookContent{padding:18px 30px}
+ .book .story{margin-top:16px}
+ .book .source{margin-top:10px}
+ .recipeGrid{margin-top:15px}
+}
 </style></head><body>
 <header><b>mattmade</b> Bartender <a href="./">Menu</a><button hidden id="logout">Sign out</button></header>
 <section id="login">
@@ -38,7 +93,12 @@ article span{min-width:85px;font-weight:600;font-size:16px}
 </section>
 <main hidden id="board">
 <nav><button id="queue" aria-pressed="true">Queue</button><button id="done" aria-pressed="false">Completed</button>
+<button id="recipes" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21"/></svg>Recipes</button>
 <span id="connection" role="status">Connecting…</span><button id="refresh">Refresh</button></nav>
 <p role="alert" id="problem"></p>
 <div id="rows"></div></main>
-<script src="./config.js"></script><script src="./supabase.js"></script><script src="./bar.js?v=2"></script></body></html>
+<dialog id="book" class="book" aria-labelledby="bookTitle">
+<div class="bookTop"><button id="allRecipes">‹ Recipes</button><span id="bookContext"></span><button id="closeBook" autofocus>Close</button></div>
+<div id="bookContent"></div>
+</dialog>
+<script src="./config.js"></script><script src="./supabase.js"></script><script src="./bar.js?v=3"></script></body></html>

@@ -13,6 +13,110 @@
  const db=supabase.createClient(url,key,{auth:{storageKey:'mattmade-staff-'+url,detectSessionInUrl:false}});
  let orders=[],completed=false,loaded=false,live=false,reading=false,again=false,timer,lastRead;
  const sending=new Set();
+ // Recipes are read through staff RLS and stay in memory until sign-out.
+ const book=$('book'),content=$('bookContent');
+ const signatures=['6','43','61','103','42','77','25','242'];
+ const highballs=['long0','long1','long2'];
+ let cards={},fetching,session=0,view=0;
+ function node(tag,text,cls){
+  const el=document.createElement(tag);
+  if(text!=null)el.textContent=text;
+  if(cls)el.className=cls;
+  return el
+ }
+ function resetBook(){
+  ++session;++view;cards={};fetching=null;
+  if(book.open)book.close();
+  content.replaceChildren()
+ }
+ function loadRecipes(){
+  if(fetching)return fetching;
+  const start=session;
+  fetching=(async()=>{
+   try{
+    const {data,error}=await db.from('bar_recipes').select('drink_id,card').abortSignal(AbortSignal.timeout(9000));
+    if(start===session&&!error&&data)cards=Object.fromEntries(data.map(r=>[r.drink_id,r.card]))
+   }catch{
+    // The queue remains available during a failed recipe request.
+   }finally{if(start===session)fetching=null}
+  })();
+  return fetching
+ }
+ function openBook(title,context,back){
+  $('allRecipes').hidden=!back;
+  $('bookContext').textContent=context;
+  const heading=node('h2',title);
+  heading.id='bookTitle';
+  content.replaceChildren(heading);
+  if(!book.open)book.showModal();
+  book.scrollTop=0;$('closeBook').focus({preventScroll:true})
+ }
+ function showContents(){
+  if(!loaded)return;
+  ++view;
+  openBook('Recipes','mattmade',false);
+  for(const [title,ids] of [['Cocktails',signatures],['Highballs',highballs]]){
+   const group=node('section',null,'shelf'),links=node('div');
+   for(const id of ids){
+    const link=node('button',names[id]);
+    link.onclick=()=>showRecipe(id);
+    links.append(link)
+   }
+   group.append(node('h3',title),links);content.append(group)
+  }
+ }
+ function recipeGrid(part,isPrep=false){
+  const grid=node('div',null,'recipeGrid');
+  const ingredients=node('section'),method=node('section'),dl=node('dl'),ol=node('ol');
+  for(const [measure,label] of part.items){
+   const row=node('div');
+   row.append(node('dt',label),node('dd',measure));dl.append(row)
+  }
+  for(const step of part.steps)ol.append(node('li',step));
+  const tag=isPrep?'h4':'h3';
+  ingredients.append(node(tag,'Ingredients'),dl);
+  method.append(node(tag,isPrep?'Method':'To serve'),ol);
+  grid.append(ingredients,method);
+  return grid
+ }
+ async function showRecipe(id,ticket){
+  if(!loaded)return;
+  const currentView=++view;
+  openBook(names[id],ticket?'Ticket #'+ticket:'One drink',true);
+  if(!cards[id]){
+   const status=node('p','Loading recipe…');
+   content.append(status);
+   await loadRecipes();
+   if(!loaded||!book.open||view!==currentView)return;
+   if(!cards[id]){
+    status.textContent='Unable to load the recipe. Check your connection.';
+    const retry=node('button','Try again');
+    retry.onclick=()=>showRecipe(id,ticket);
+    content.append(retry);return
+   }
+   status.remove()
+  }
+  const card=cards[id];
+  content.append(node('p',card.serve,'serve'),recipeGrid(card));
+  if(card.alert)content.append(node('p',card.alert,'allergy'));
+  if(card.note)content.append(node('p',card.note,'note'));
+  for(const part of card.prep){
+   const prep=node('details');
+   prep.append(node('summary','Prep · '+part.title),recipeGrid(part,true));
+   content.append(prep)
+  }
+  const story=node('section',null,'story');
+  story.append(node('h3','The story'),node('p',card.story));
+  content.append(story,node('p',card.credit,'source'))
+ }
+ $('recipes').onclick=showContents;
+ $('allRecipes').onclick=showContents;
+ $('closeBook').onclick=()=>book.close();
+ book.addEventListener('click',e=>{
+  if(e.target!==book)return;
+  const box=book.getBoundingClientRect();
+  if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)book.close()
+ });
  function render(){
   const open=orders.filter(o=>o.status!=='Served'),served=orders.filter(o=>o.status==='Served').reverse();
   $('queue').textContent='Queue · '+open.length;
@@ -31,7 +135,13 @@
    a.querySelector('strong').textContent='#'+o.number;
    a.querySelector('b').textContent=o.guest;
    a.querySelector('time').textContent=new Date(o.submitted).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'});
-   a.querySelector('section').textContent=Object.entries(o.items).map(([id,count])=>count+' × '+names[id]).join('\n');
+   for(const [id,count] of Object.entries(o.items)){
+    const link=node('button',null,'drinkLink');
+    link.setAttribute('aria-haspopup','dialog');
+    link.append(node('bdi',count+' × '+names[id]),node('small','Recipe'));
+    link.onclick=()=>showRecipe(id,o.number);
+    a.querySelector('section').append(link)
+   }
    a.querySelector('span').textContent=o.status;
    if(!completed){
     const button=document.createElement('button');
@@ -73,6 +183,7 @@
   finally{reading=false;if(again){again=false;reload()}}
  }
  function clear(){
+  resetBook();
   loaded=false;clearInterval(timer);db.removeAllChannels();
   orders=[];lastRead=null;live=false;$('rows').replaceChildren();
   $('instructions').textContent=prompt;
@@ -98,6 +209,7 @@
   if(error)throw error;
   if(data!==true){await logout();throw Error('Access denied')}
   loaded=true;
+  loadRecipes();
   $('login').hidden=true;$('board').hidden=$('logout').hidden=false;
   reload();
   timer=setInterval(()=>{if(!document.hidden)reload()},8000);
