@@ -111,3 +111,22 @@
 .pourGame details summary:before{content:'+';display:inline-block;width:1.3em;color:#89591a}
 .pourGame details[open] summary:before{content:'−'}
 #sheet #quip{font:italic 24px/1.3 var(--title);margin-bottom:0}
+#sheet.pourGame label[for=quip]{display:block;text-align:left;margin:16px 0 6px;font:16px var(--sans)}
+#sheet #quip{display:block;width:100%;margin:0;padding:12px;border:1px solid #b39e7a;color:#19392e;background:#fffaf1;border-radius:4px;font:20px/1.3 var(--title);resize:vertical}
+.quipControls{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+#sendTease:disabled{opacity:.55}
+#rushNotice{margin:auto;width:min(90vw,370px);color:#fff4df;text-align:center;background:radial-gradient(ellipse at top,#24493b,#0d2d24);padding:38px 26px 18px;outline:1px solid #c9ac706b;outline-offset:-9px;overflow-wrap:anywhere}
+#rushNotice::backdrop{background:#0f1c15a6;backdrop-filter:blur(4px)}
+#rushNotice .gameKicker{color:#e4bf83}
+#rushNotice h2{font:normal 29px/1.15 var(--title);margin:20px 0 13px}
+#rushNotice blockquote{font:italic 24px/1.28 var(--title);margin:0 auto;color:#ffedc8;text-wrap:pretty}
+#rushNotice p{font:16px var(--sans);color:#edd19f;margin:22px 0 16px}
+#rushNotice .mainAction{background:#f5e3be;color:#143529;width:100%;justify-content:center;min-height:48px;font-size:17px}
+#rushNotice .gameText{color:#fff4df;margin-top:5px}
+#recipeStrip{align-items:center;height:clamp(50px,9dvh,68px);gap:9px}
+#recipeStrip span{display:grid;place-items:center;aspect-ratio:1;min-width:0}
+#recipeStrip[data-count="5"] span{padding:4px}
+#recipeStrip .echo{color:#94401d;font:normal clamp(25px,8vw,36px)/1 var(--title)}
+#recipeStrip .echo.nextKey{background:#fce3ac}
+#recipeStrip .echo svg{width:100%}
+#hintLine{font-size:clamp(14px,4.2vw,16px)}

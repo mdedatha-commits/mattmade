@@ -1283,7 +1283,7 @@ html.locked{overflow:hidden;overscroll-behavior:none}
  .tipNote{padding-top:10px;margin-bottom:12px}
 }
 </style>
-<link rel="stylesheet" href="./order.css?v=2"><link rel="manifest" href="./menu.webmanifest"><link rel="apple-touch-icon" href="./mattmade-192.png"><script src="./config.js"></script><link rel="stylesheet" href="./night.css?v=3"></head>
+<link rel="stylesheet" href="./order.css?v=2"><link rel="manifest" href="./menu.webmanifest"><link rel="apple-touch-icon" href="./mattmade-192.png"><script src="./config.js"></script><link rel="stylesheet" href="./night.css?v=4"></head>
 <body>
 <div id="stationery" aria-hidden="true"></div>
 <header><div class="wrap">
@@ -1751,21 +1751,72 @@ function installParty({receipt,call,orderPrize}){
   return opponent?name+' · '+opponent[1]+' points to beat':''
  }
  const lines=['My ice melts faster than you tap.','Cute warm-up. Ready to play?','I ordered a rival. Still waiting.'];
- function taunt(name,index){
-  return name+' says “'+lines[index]+'”'
+ // Keep a challenge visible until its recipient explicitly responds.
+ const notice=document.createElement('dialog');
+ notice.id='rushNotice';
+ notice.setAttribute('aria-labelledby','challengerName');
+ notice.setAttribute('aria-describedby','challengeText');
+ notice.innerHTML='<div class="gameKicker">Bar Rush · Rematch</div><h2 id="challengerName"></h2><blockquote id="challengeText" dir="auto"></blockquote><p id="challengeBest"></p>'+action('takeChallenge','Race them')+action('dismissChallenge','Maybe later','gameText');
+ document.body.append(notice);
+ const acknowledgements=new Set();
+ let checking=false,incoming;
+ async function message(args={}){
+  const {device}=await key();
+  return call('rush_message',{device,...args})
  }
+ function canShow(){
+  return !document.hidden&&!notice.open&&(!sheet.open||!!$('rankingList')||!!$('playAgain'))
+ }
+ async function checkChallenge(){
+  if(checking||!profile?.name||document.hidden)return;
+  checking=true;
+  try{
+   for(const id of acknowledgements){
+    await message({dismiss:id});
+    acknowledgements.delete(id)
+   }
+   if(!canShow())return;
+   const item=await message();
+   if(!item?.id||!canShow()||acknowledgements.has(item.id))return;
+   incoming=item;
+   $('challengerName').textContent=item.name+' says';
+   $('challengeText').textContent='“'+(item.body||lines[item.phrase])+'”';
+   $('challengeBest').textContent='Score to beat · '+item.best;
+   cancelTravel();
+   notice.showModal()
+  }catch{
+   // Retry on the next check without blocking the rest of the menu.
+  }finally{checking=false}
+ }
+ function answerChallenge(playNow){
+  if(!incoming)return;
+  const item=incoming;incoming=null;
+  acknowledgements.add(item.id);
+  notice.close();
+  if(playNow){rival=item.name;lobby()}
+  checkChallenge()
+ }
+ notice.oncancel=e=>{e.preventDefault();answerChallenge(false)};
+ $('dismissChallenge').onclick=()=>answerChallenge(false);
+ $('takeChallenge').onclick=()=>answerChallenge(true);
+ sheet.addEventListener('close',checkChallenge);
+ document.addEventListener('visibilitychange',checkChallenge);
+ window.addEventListener('online',checkChallenge);
+ window.addEventListener('pageshow',checkChallenge);
+ started.then(checkChallenge);
+ setInterval(checkChallenge,4000);
  function invitations(box,data){
   box.replaceChildren();
-  for(const [name,index] of data.inbox){
+  for(const [name,index,body] of data.inbox){
    const btn=document.createElement('button');
    btn.type='button';btn.className='invite';
-   btn.textContent=taunt(name,index)+' Rematch · '+find(data,name)[1]+' pts ›';
+   btn.textContent=name+' says “'+(body||lines[index])+'”'+' Rematch · '+find(data,name)[1]+' pts ›';
    btn.onclick=()=>{rival=name;lobby()};
    if(name!==rival)box.append(btn)
   }
  }
  function lobby(){
-  panel('Bar Rush','<p class="noSecret">The secret drink isn’t here. The clues are.</p><div id="rematches"></div><p>Tap the garnishes from left to right. You have 15 seconds. Build a streak for bonus points. A miss costs 5 points and a short pause.</p><p>250 points earns one tequila or vodka shot. Unlimited tries, one prize per guest.</p><form id="playName">'+nameField('playerName')+'<small>Scores and nicknames appear on the leaderboard.</small><button id="startRush" class="mainAction">Start round</button></form>'+action('scores','Leaderboard &amp; clues','gameText'));
+  panel('Bar Rush','<p class="noSecret">The secret drink isn’t here. The clues are.</p><div id="rematches"></div><p>Tap left to right for 15 seconds. Orders grow from 3 to 5 garnishes. When you see ↺︎, repeat the first garnish in that row.</p><p>Streaks earn bonuses. A miss costs 5 points and a short pause.</p><p>250 points earns one tequila or vodka shot. Unlimited tries, one prize per guest.</p><form id="playName">'+nameField('playerName')+'<small>Scores and nicknames appear on the leaderboard.</small><button id="startRush" class="mainAction">Start round</button></form>'+action('scores','Leaderboard &amp; clues','gameText'));
   fill('playerName');
   on('scores',leaderboard);
   const box=$('rematches');
@@ -1812,20 +1863,33 @@ function installParty({receipt,call,orderPrize}){
   })
  }
  function tease(data,name){
-  panel('Talk a little trash','<p id="quip"></p><button type="button" id="switchLine" class="gameText">Another line ↻</button><p id="gap"></p><small>They’ll see this in Bar Rush until they catch up.</small>'+action('sendTease','Send rematch challenge')+action('scores','Back to leaderboard','gameText'));
+  panel('Send a tease','<p id="gap"></p><label for="quip">Your message</label><textarea id="quip" dir="auto" rows="3" maxlength="120" placeholder="Write your own tease…"></textarea><div class="quipControls"><button type="button" id="switchLine" class="gameText">Another line ↻</button><small id="letters"></small></div><small>It’ll pop up on their menu and stay until they respond.</small>'+action('sendTease','Send challenge')+action('scores','Back to leaderboard','gameText'));
+  const field=$('quip'),send=$('sendTease'),cycle=$('switchLine');
   let phrase=0;
-  $('quip').textContent=taunt(data.name,phrase);
-  on('switchLine',()=>{phrase=(phrase+1)%lines.length;$('quip').textContent=taunt(data.name,phrase)});
+  function count(){
+   $('letters').textContent=field.value.length+' / 120';
+   send.disabled=!field.value.trim()
+  }
+  function suggest(){
+   field.value=lines[phrase];count()
+  }
+  suggest();
+  field.oninput=count;
+  field.addEventListener('focus',()=>{if(lines.includes(field.value))field.select()});
+  cycle.onclick=()=>{phrase=(phrase+1)%lines.length;suggest()};
   $('gap').textContent='You’re '+(data.best-find(data,name)[1])+' points ahead of '+name+'.';
   on('scores',leaderboard);
-  on('sendTease',async e=>{
-   const btn=e.currentTarget;btn.disabled=true;
+  send.onclick=async()=>{
+   const body=field.value.trim();
+   if(!body||send.disabled)return;
+   send.disabled=cycle.disabled=field.disabled=true;
    try{
-    $('switchLine').disabled=true;
-    const result=await rush('tease',{rival:name,phrase});
-    if(btn.isConnected)leaderboard(result.changed?'Scores changed. Check the standings.':'Rematch sent to '+name+'.')
-   }catch{if(btn.isConnected){$('switchLine').disabled=false;btn.disabled=false;btn.textContent='Try again'}}
-  })
+    const result=await message({rival:name,body});
+    if(send.isConnected)leaderboard(result.changed?'Scores changed. Check the standings.':'Rematch sent to '+name+'.')
+   }catch{
+    if(send.isConnected){cycle.disabled=send.disabled=field.disabled=false;send.textContent='Try again'}
+   }
+  }
  }
  async function leaderboard(message){
   rival=null;
@@ -1855,7 +1919,7 @@ function installParty({receipt,call,orderPrize}){
  async function start(){
   const current=panel('Bar Rush','<p id="setting">Slicing the oranges…</p>');
   try{
-   const round=await rush('start');
+   const round=await rush('mix');
    if(current!==visit||!$('setting'))return;
    play(round)
   }catch{if(current===visit&&$('setting'))retry(start)}
@@ -1868,11 +1932,23 @@ function installParty({receipt,call,orderPrize}){
   let cursor=0,points=0,streak=0,top=0,next=0,finished=false;
   const goal=find(round,rival)||round.board.slice().reverse().find(([name,n])=>name!==round.name&&n>=(round.best||0));
   $('targetLine').textContent=goal?'Beat '+goal[0]+' · '+goal[1]:'Personal best · '+(round.best??'—');
+  let row=0,first=0;
+  const width=()=>round.sizes[row];
   function draw(){
-   if(cursor%3===0){
-    strip.innerHTML=keys.slice(cursor,cursor+3).map(i=>'<span role="img" aria-label="'+labels[i]+'">'+art[i]+'</span>').join('')
+   const position=cursor-first;
+   if(position===0){
+    strip.dataset.count=width();
+    strip.innerHTML=keys.slice(first,first+width()).map(i=>i>=4?
+     '<span class="echo" role="img" aria-label="Repeat the first garnish">↺︎</span>':
+     '<span role="img" aria-label="'+labels[i]+'">'+art[i]+'</span>').join('');
    }
-   Array.from(strip.children).forEach((item,i)=>item.className=i===cursor%3?'nextKey':i<cursor%3?'checked':'')
+   Array.from(strip.children).forEach((item,i)=>{
+    item.classList.toggle('nextKey',i===position);
+    item.classList.toggle('checked',i<position)
+   });
+   if(keys[cursor]>=4)hint.textContent='↺︎ Tap the first garnish again';
+   else if(position===0&&strip.querySelector('.echo'))hint.textContent='Remember the first garnish';
+   else if(position===0&&(row===3||row===6))hint.textContent=width()+' garnishes now!'
   }
   draw();
   const begins=performance.now()+1900;
@@ -1880,16 +1956,25 @@ function installParty({receipt,call,orderPrize}){
    const ms=Math.floor(performance.now()-begins);
    if(finished||ms<next||ms>=15000)return;
    taps.push(ms*4+i);
-   const correct=keys[cursor]===i;
+   const correct=keys[cursor]%4===i;
    if(correct){
     cursor++;streak++;top=Math.max(top,streak);
     const bonus=Math.min(2,Math.floor(streak/9));
-    points+=4+bonus+(cursor%3===0?6:0);next=ms+60;
+    points+=4+bonus;next=ms+60;
+    if(cursor===first+width()){
+     points+=2*width();first=cursor;row++
+    }
     hint.textContent=streak+' in a row'+(bonus?' · +'+bonus+' per tap':'');
     draw()
    }else{
     points=Math.max(0,points-5);streak=0;next=ms+350;
     hint.textContent='Wrong garnish · −5';
+    if(keys[cursor]>=4){
+     const pad=keys[cursor]%4;
+     const tile=strip.lastElementChild;
+     tile.innerHTML=art[pad];tile.setAttribute('aria-label',labels[pad]);
+     hint.textContent='Try '+labels[pad]+' · −5'
+    }
     tray.classList.add('miss');setTimeout(()=>tray.classList.remove('miss'),350)
    }
    $('points').textContent=points+' pts';
