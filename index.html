@@ -1283,7 +1283,7 @@ html.locked{overflow:hidden;overscroll-behavior:none}
  .tipNote{padding-top:10px;margin-bottom:12px}
 }
 </style>
-<link rel="stylesheet" href="./order.css?v=2"><link rel="manifest" href="./menu.webmanifest"><link rel="apple-touch-icon" href="./mattmade-192.png"><script src="./config.js"></script><link rel="stylesheet" href="./night.css"></head>
+<link rel="stylesheet" href="./order.css?v=2"><link rel="manifest" href="./menu.webmanifest"><link rel="apple-touch-icon" href="./mattmade-192.png"><script src="./config.js"></script><link rel="stylesheet" href="./night.css?v=2"></head>
 <body>
 <div id="stationery" aria-hidden="true"></div>
 <header><div class="wrap">
@@ -1316,7 +1316,7 @@ html.locked{overflow:hidden;overscroll-behavior:none}
 <path fill="url(#silk)" d="M-1 45H1V56H-1Z"/><circle cy="53" r="2.6" fill="#cd9a4d"/><circle cy="59" r="1.5" fill="#eac881"/>
 </svg>
 </button>
-  <button class="wordmark" onclick="home()" aria-label="mattmade home">ma<span class="rewrite"><del>n</del><ins>tt</ins></span>made<small>Christmas Edition</small></button>
+  <button class="wordmark" onclick="home()" aria-label="mattmade home">ma<span class="twins">tt<svg viewBox="0 0 56 64" aria-hidden="true"><path class="crowns" d="M0 17Q7 14 11 2H14V16H26V19H14V25H6V19H0ZM28 17Q35 14 39 2H42V16H54V19H42V25H34V19H28Z"/><path class="stems" d="M6 19H14V51Q14 64 26 55L27 57Q23 64 15 64Q6 64 6 53ZM34 19H42V51Q42 64 54 55L55 57Q51 64 43 64Q34 64 34 53Z"/><path class="arch" d="M12 36C19 19 38 16 38 36V46"/></svg></span>made<small>Christmas Edition</small></button>
  </div>
  <nav aria-label="Main"><button id="mapTab" class="tab" onclick="jump('top')" aria-current="page">Cocktail map</button><button id="menuTab" class="tab" onclick="jump('signatures')">Cocktails</button><button class="tab" id="highTab" onclick="jump('highs')">Highballs</button></nav>
  <div class="headerActions"><button type="button" id="musicToggle" aria-label="Play background music"></button><button id="savedOnly" class="fave" onclick="toggleSaved()" aria-label="Show saved drinks"></button></div>
@@ -1347,7 +1347,7 @@ html.locked{overflow:hidden;overscroll-behavior:none}
 </section>
 <section id="highs" aria-labelledby="highLabel"><div class="rule"><h2 id="highLabel">Highballs</h2><hr></div><div class="collection" id="longs"></div></section>
 <div id="restore"><button onclick="home()" class="smallLink">Show the full menu ↑</button></div>
-<section id="lastDrop" aria-labelledby="gameTitle">
+<button id="myDrinks" hidden>Rate my drinks</button><section id="lastDrop" aria-labelledby="gameTitle">
 <div class="gameKicker">Bar games</div><h2 id="gameTitle">Last Drop</h2>
 <p>The secret drink isn’t here. A steady hand can earn clues and a shot.</p>
 <div class="gameButtons"><button class="mainAction" id="openGame">How to play</button><button id="openBoard">Leaderboard</button></div></section>
@@ -1663,7 +1663,17 @@ function installParty({receipt,call,orderPrize}){
  const prizes={tequila:'Tequila shot',vodka:'Vodka shot'};
  const slot='guest-profile';
  const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
- const timings=[2200,1750,1350];
+ const timings=[2000,1650,1400];
+ // The gold line starts at the supplied height. Only the last two marks move.
+ function mark(i,base,ms){
+  const wave=[0,8,10][i]*Math.sin(ms*2*Math.PI/[1,1560,1250][i]);
+  return base+(base%2?wave:-wave)
+ }
+ function score(ms,i,base){
+  if(ms>=timings[i])return 0;
+  const miss=100*ms/timings[i]-mark(i,base,ms);
+  return Math.round(100*Math.exp(-miss*miss/32))
+ }
  let profile,keyPromise,visit=0;
  const key=()=>keyPromise??=receipt(old=>old||{device:random()},slot);
  async function session(action,options={}){
@@ -1751,7 +1761,7 @@ function installParty({receipt,call,orderPrize}){
   for(const id of Object.keys(prizes))on(id,()=>orderPrize({key:id,name:prizes[id],prize:true}))
  }
  function lobby(){
-  panel('Last Drop','<p class="noSecret">The secret drink isn’t here. The clues are.</p><p>Hold to pour. Release at the gold line. Three glasses, each a little faster.</p><p>Score 250 / 300 for one tequila or vodka shot. Unlimited tries, one prize per player.</p><form id="playName">'+nameField('playerName')+'<small>Only your best score and nickname go on the leaderboard.</small><button id="startPour" class="mainAction">Start pouring</button></form>'+action('scores','Leaderboard &amp; clues','gameText'));
+  panel('Last Drop','<p class="noSecret">The secret drink isn’t here. The clues are.</p><p>Hold to pour. Release right on the gold line. It moves on pours two and three.</p><p>Score 250 / 300 for one tequila or vodka shot. Unlimited tries, one prize per player.</p><form id="playName">'+nameField('playerName')+'<small>Only your best score and nickname go on the leaderboard.</small><button id="startPour" class="mainAction">Start pouring</button></form>'+action('scores','Leaderboard &amp; clues','gameText'));
   fill('playerName');
   on('scores',leaderboard);
   $('playName').onsubmit=async e=>{
@@ -1787,17 +1797,21 @@ function installParty({receipt,call,orderPrize}){
  }
  function pour(round,taps){
   const i=taps.length,level=round.targets[i],speed=timings[i];
-  panel('Last Drop','<div class="roundScore"><span>Pour '+(i+1)+' of 3</span><span>'+taps.reduce((s,t,j)=>s+score(t,timings[j],round.targets[j]),0)+' pts</span></div>'+
+  panel('Last Drop','<div class="roundScore"><span>Pour '+(i+1)+' of 3</span><span>'+taps.reduce((s,t,j)=>s+score(t,j,round.targets[j]),0)+' pts</span></div>'+
   '<div id="vessel" class="pour'+i+'" style="--goal:'+level+'%"><div class="iceGlass"><div id="juice"></div><i></i><i></i><i></i></div><div class="measure" aria-hidden="true"></div><div class="glassMark">✧</div></div>'+
-  '<p id="grade" aria-live="polite">Release at the gold line.</p>'+action('holdPour','Hold to pour')+'<small id="speedNote">'+['Steady pour','A little faster','Fastest pour'][i]+'</small>','playing');
+  '<p id="grade" aria-live="polite">Release at the gold line.</p>'+action('holdPour','Hold to pour')+'<small id="speedNote">'+['Steady mark','Moving mark','Fast moving mark'][i]+'</small>','playing');
   const btn=$('holdPour'),liquid=$('juice');
   let startAt=null,ended=false,frame,pointer;
-  function score(ms,period,goal){return Math.max(0,100-Math.round(Math.abs(100*ms/period-goal)*4))}
+  const vessel=$('vessel');
+  function paint(ms){
+   vessel.style.setProperty('--goal',mark(i,level,ms)+'%');
+   liquid.style.height=ms/speed*100+'%'
+  }
   function draw(){
    if(!btn.isConnected||ended)return;
    const ms=performance.now()-startAt;
-   liquid.style.height=Math.min(ms/speed*100,100)+'%';
-   if(ms>=speed)end();else frame=requestAnimationFrame(draw)
+   if(ms>=speed)return end();
+   paint(ms);frame=requestAnimationFrame(draw)
   }
   function begin(){
    if(startAt!==null||ended)return;
@@ -1808,12 +1822,12 @@ function installParty({receipt,call,orderPrize}){
   function end(){
    if(startAt===null||ended||!btn.isConnected)return;
    ended=true;cancelAnimationFrame(frame);
-   const ms=Math.min(speed,Math.round(performance.now()-startAt)),points=score(ms,speed,level);
-   liquid.style.height=ms/speed*100+'%';
+   const ms=Math.min(speed,Math.round(performance.now()-startAt)),points=score(ms,i,level);
+   paint(ms);
    taps.push(ms);
    btn.disabled=true;btn.classList.remove('pouring');
    btn.textContent='+'+points+' points';
-   $('grade').textContent=points>=95?'Right on the line!':ms>=speed?'Over the rim!':ms/speed*100>level?'A little over.':'A little short.';
+   $('grade').textContent=points>=95?'Right on the line!':ms>=speed?'Over the rim!':ms/speed*100>mark(i,level,ms)?'Over the line.':'Short of the line.';
    $('speedNote').textContent=i===2?'Adding up your round…':'Next glass coming up…';
    setTimeout(()=>{if(btn.isConnected&&sheet.open)i===2?finish(round.round,taps):pour(round,taps)},950)
   }
@@ -1880,6 +1894,109 @@ function installParty({receipt,call,orderPrize}){
  function summary(items){
   for(const id of Object.keys(party.prizes))if(items[id])return '1 × '+party.prizes[id];
   return all.filter(d=>items[d.key]).map(d=>items[d.key]+' × '+d.name).join('\n')
+ }
+ // Keep the original receipt tokens on this browser after pickup. Supabase
+ // verifies each item and served status before returning or changing a review.
+ const archive='served-drinks';
+ const menuReviews=$('myDrinks');
+ async function rememberDrink({token,number,items}){
+  await receipt(tickets=>[ {token,number,items},...(tickets||[]).filter(x=>x.token!==token) ],archive);
+  menuReviews.hidden=false
+ }
+ receipt(null,archive).then(list=>{if(list?.length)menuReviews.hidden=false}).catch(()=>{});
+ function reviewPanel(title,body){
+  popup('<div class="inner"><div class="gameKicker">My drinks</div><h2 id="sheetTitle"></h2>'+body+'</div>','ticket pourGame tasting');
+  $('sheetTitle').textContent=title
+ }
+ function drinkLabel(drink){
+  return party.prizes[drink]||all.find(d=>String(d.key)===drink)?.name||'Drink'
+ }
+ menuReviews.onclick=async()=>{
+  reviewPanel('Rate your drinks','<p>Only you and the bartender can see your feedback.</p><div id="servedList"></div>');
+  const list=$('servedList');
+  try{
+   const drinks=await receipt(null,archive);
+   for(const ticket of drinks||[]){
+    for(const drink of Object.keys(ticket.items)){
+     const row=document.createElement('button'),tag=document.createElement('span');
+     row.textContent=drinkLabel(drink);
+     tag.textContent='#'+ticket.number+'  ›';row.append(tag);
+     row.onclick=()=>review(ticket,drink);
+     list.append(row)
+    }
+   }
+  }catch{list.textContent='Couldn’t load your drinks.'}
+ };
+ async function review(ticket,drink){
+  reviewPanel(drinkLabel(drink),`
+   <p class="reviewIntro">Ticket #${ticket.number} · Optional feedback</p>
+   <form id="tastingForm">
+    <fieldset disabled>
+     <legend>How was it?</legend>
+     <div class="stars"><div aria-hidden="true">${'<span>★</span>'.repeat(5)}</div>
+      <input type="range" id="stars" aria-label="Drink rating" min="0" max="10" step="1" value="0">
+     </div>
+     <output for="stars" id="ratingText">Tap or slide for half stars</output><button type="button" id="clearStars" hidden>Clear</button>
+     <label for="tastingNote">A note for the bartender</label>
+     <textarea id="tastingNote" maxlength="400" rows="3" placeholder="What stood out?"></textarea>
+     <small>Shared privately with your bartender.</small>
+     <button class="mainAction" id="saveReview">Save feedback</button>
+    </fieldset>
+    <p role="status" id="reviewStatus">Checking your ticket…</p>
+    <button type="button" class="gameText" id="backReviews">My drinks</button>
+   </form>`);
+  const form=$('tastingForm'),slider=$('stars'),note=$('tastingNote'),status=$('reviewStatus'),save=$('saveReview'),fields=form.querySelector('fieldset');
+  const data={drink,token:ticket.token};
+  $('backReviews').onclick=()=>menuReviews.click();
+  let existing=false;
+  function update(){
+   const value=Number(slider.value);
+   const text=value?value/2+' / 5 stars':'Tap or slide for half stars';
+   $('ratingText').textContent=text;
+   $('clearStars').hidden=!value;
+   slider.setAttribute('aria-valuetext',value?text:'No rating');
+   form.querySelectorAll('.stars span').forEach((star,i)=>star.style.setProperty('--fill',Math.min(100,Math.max(0,(value-2*i)*50))+'%'));
+   const empty=!value&&!note.value.trim();
+   save.textContent=existing?(empty?'Remove feedback':'Update feedback'):'Save feedback';
+   save.disabled=empty&&!existing;
+   status.textContent=''
+  }
+  slider.oninput=note.oninput=update;
+  $('clearStars').onclick=()=>{slider.value=0;update()};
+  // Tapping either half of a star selects that half, including the outer edges.
+  slider.onpointerdown=e=>{
+   if(!e.isPrimary)return;
+   e.preventDefault();slider.setPointerCapture(e.pointerId);slider.focus({preventScroll:true});
+   const rect=slider.getBoundingClientRect();
+   function select(ev){
+    slider.value=Math.max(0,Math.ceil(10*(ev.clientX-rect.left)/rect.width));
+    update()
+   }
+   select(e);
+   slider.onpointermove=ev=>{if(slider.hasPointerCapture(ev.pointerId))select(ev)}
+  };
+  try{
+   const previous=await call('drink_review',data);
+   if(!form.isConnected)return;
+   existing=!!(previous.halves||previous.note);
+   slider.value=previous.halves||0;note.value=previous.note||'';
+   fields.disabled=false;update()
+  }catch{
+   status.textContent='Couldn’t load feedback. Reopen your drink to try again.';return
+  }
+  form.onsubmit=async e=>{
+   e.preventDefault();
+   if(fields.disabled||save.disabled)return;
+   fields.disabled=true;status.textContent='Saving…';
+   try{
+    const stored=await call('drink_review',{...data,stars_half:Number(slider.value)||null,comment_text:note.value.trim()});
+    if(!form.isConnected)return;
+    existing=!!(stored.halves||stored.note);
+    update();status.textContent=existing?'Saved. Thank you!':'Feedback removed.';
+    save.disabled=true
+   }catch{status.textContent='Couldn’t confirm the change. Please try again.'}
+   finally{fields.disabled=false}
+  }
  }
  const originalTitle=document.title;
  const canPush='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
@@ -1992,7 +2109,7 @@ function installParty({receipt,call,orderPrize}){
    <p id="orderState"></p><p id="orderGuest"></p><p id="orderItems" style="white-space:pre-line"></p></div>
    <div class="pickupBody">
     <p class="ongoingNote" role="status"></p>
-    <div id="alertControls" aria-live="polite"></div>
+    <button id="rateTicket" hidden>Rate this drink</button><div id="alertControls" aria-live="polite"></div>
     <aside class="tipNote"><p>Wanna tip the bartender?</p>
     <p>E-transfer to <strong>mattdedatha@gmail.com</strong> or any other email you have for me.</p></aside>
     <button class="mainAction" onclick="sheet.close()">Back to menu</button>
@@ -2005,6 +2122,11 @@ function installParty({receipt,call,orderPrize}){
   sheet.classList.toggle('readyTicket',ready);
   alertControls();
   sheet.querySelector('.ongoingNote').textContent=ready?'Your drink is ready! Pick it up at the bar.':served?'Served. Enjoy!':ongoing?'You already have an ongoing ticket.':'Order received. Listen for your number.';
+  if(served){
+   const ticket=active;
+   $('rateTicket').hidden=false;
+   $('rateTicket').onclick=()=>Object.keys(ticket.items).length===1?review(ticket,Object.keys(ticket.items)[0]):menuReviews.click()
+  }
   $('collected').hidden=!served;
   $('collected').style.display=served?'':'none';
   $('collected').onclick=async()=>{
@@ -2042,6 +2164,9 @@ function installParty({receipt,call,orderPrize}){
     return
    }
    if(!result?.number)throw Error('Unconfirmed');
+   if(result.status==='Served'&&(previous?.status!=='Served'||previous?.token!==token)){
+    await rememberDrink({token,...result}).catch(()=>{})
+   }
    active={token,...result,alerts:stored.alerts,seen:stored.seen};
    failed=false;
    if(stored.drinks){

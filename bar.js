@@ -128,19 +128,42 @@
  }
  const quiz=$('nightQuiz'),answer=$('nightAnswer'),next=$('nightNext');
  let deck=[],position=0,revealed=false,expanded=false;
- function winners(question,totals){
+ function winners(question,totals,unit='drink'){
   const high=Math.max(...totals.values());
   const leaders=[...totals].filter(([,n])=>n===high).map(([name])=>name);
   const tied=leaders.length>1;
-  return [question,leaders,high+' drink'+(high===1?'':'s')+(tied?' each · It’s a tie!':'')];
+  return [question,leaders,high+' '+unit+(high===1?'':'s')+(tied?' each · It’s a tie!':'')];
  }
  function startQuiz(guests,drinks,pours){
   if(!loaded||!orders.length)return;
   const first=orders[0];
+  const seen=new Map(),variety=new Map();
+  let repeat,firstHighball,firstPrize;
+  const who=(question,order,id)=>[question,[order.guest],names[id]+' · Ticket #'+order.number];
+  for(const o of orders){
+   if(!seen.has(o.guest))seen.set(o.guest,new Set());
+   const drinksSeen=seen.get(o.guest);
+   for(const id of Object.keys(o.items)){
+    if(drinksSeen.has(id))repeat??=who('Who was first to order the same drink twice?',o,id);
+    if(highballs.includes(id))firstHighball??=who('Who kicked off the highballs?',o,id);
+    if(id==='vodka'||id==='tequila')firstPrize??=who('Who claimed the first Last Drop prize?',o,id);
+    drinksSeen.add(id)
+   }
+   variety.set(o.guest,drinksSeen.size)
+  }
+  const opener=who('Who placed the first order?',first,Object.keys(first.items)[0]);
+  const special=orders.slice(1).find(o=>o.guest!==first.guest&&Object.keys(o.items).some(id=>signatures.includes(id)&&drinks.get(names[id])===1));
+  const soloId=special&&Object.keys(special.items).find(id=>signatures.includes(id)&&drinks.get(names[id])===1);
+  const solo=special&&who('Who was the only guest to order '+names[soloId]+'?',special,soloId);
+  const widest=Math.max(...variety.values())>1&&winners('Who tried the widest variety of drinks?',variety,'different drink');
+  const last=orders[orders.length-1];
+  const personal=[repeat,firstPrize,firstHighball,solo,widest].filter(Boolean);
+  if(!personal.length&&orders.length>1)personal.push(who('Who placed the latest order?',last,Object.keys(last.items)[0]));
   deck=[
-   ['What was the first drink ordered?',Object.keys(first.items).map(id=>names[id]||'Other'),'Ticket #'+first.number+' · '+first.guest],
-   ['How many different drinks made it onto a ticket?',[String(drinks.size)],'Different drinks ordered'],
+   opener,
+   ...personal.slice(0,2),
    ['How many drinks did we order altogether?',[String(pours)],guests.size+' guest'+(guests.size===1?'':'s')+' at the bar'],
+   ...personal.slice(2),
    winners('Which drinks were ordered the most?',drinks),
    winners('Who ordered the most drinks?',guests)
   ];
@@ -197,6 +220,36 @@
   deck=[];answer.replaceChildren();
   if(expanded&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})
  };
+ let feedbackBusy=false;
+ async function loadFeedback(){
+  const box=$('barFeedback');
+  if(!box||!loaded||feedbackBusy||!summarizing||!quiz.hidden)return;
+  feedbackBusy=true;
+  try{
+   const {data,error}=await db.rpc('bar_reviews').abortSignal(AbortSignal.timeout(9000));
+   if(!box.isConnected||!loaded)return;
+   if(error)throw error;
+   const totals=new Map(),rows=[],owners=new Map(orders.map(order=>[order.number,order.guest]));
+   for(const r of data){
+    const name=names[r.drink_id]||'Drink';
+    const entry=totals.get(name)||{sum:0,count:0};
+    if(r.halves){entry.sum+=r.halves/2;entry.count++;totals.set(name,entry)}
+    const row=node('div',null,'guestNote');
+    row.append(node('strong',name+(r.halves?' · '+r.halves/2+' ★':'')),node('bdi',(owners.get(r.ticket)||'Guest')+' · #'+r.ticket));
+    if(r.note)row.append(node('p',r.note));
+    rows.push(row)
+   }
+   const averages=node('div',null,'ratingAverages');
+   for(const [name,{sum,count}] of totals){
+    averages.append(node('div',name+' · '+(sum/count).toFixed(1)+' / 5 ('+count+')'))
+   }
+   box.querySelector('summary').textContent='Guest feedback · '+rows.length;
+   box.lastElementChild.replaceChildren(averages,...rows);
+   if(!rows.length)box.lastElementChild.append(node('p','No feedback yet.'))
+  }catch{
+   if(box.isConnected)box.querySelector('summary').textContent='Feedback unavailable · retrying'
+  }finally{feedbackBusy=false}
+ }
  let summarizing=false;
  function tally(map,name,count){
   map.set(name,(map.get(name)||0)+count)
@@ -245,7 +298,11 @@
    groups.append(ranking('Drinks ordered',drinks),ranking('Drinks by guest name',guests));
    dashboard.append(groups)
   }else dashboard.append(node('p','Your first order will appear here.'));
-  rows.append(dashboard)
+  const feedback=node('details');
+  feedback.id='barFeedback';
+  feedback.append(node('summary','Guest feedback'),node('div'));
+  dashboard.append(feedback);
+  rows.append(dashboard);loadFeedback()
  }
  function render(){
   const open=orders.filter(o=>o.status!=='Served'),served=orders.filter(o=>o.status==='Served').reverse();
@@ -313,6 +370,7 @@
    if(error)throw error;
    if(!loaded)return;
    if(JSON.stringify(data)!==JSON.stringify(orders)||!lastRead){orders=data;render()}
+   else if(summarizing)loadFeedback();
    lastRead=new Date().toLocaleTimeString();
    indicator()
   }catch{$('connection').textContent='Offline · retrying'+(lastRead?' · last update '+lastRead:'')}

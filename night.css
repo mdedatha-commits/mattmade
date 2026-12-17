@@ -1,11 +1,11 @@
-/* Hand-corrected wordmark */
-.wordmark .rewrite{display:inline-block;position:relative;isolation:isolate}
-.rewrite del{text-decoration:none;display:inline-block;font-size:.88em;color:#816752;position:relative;transform:translateY(.05em)}
-.rewrite del:after,.shotWord del:after{content:'';position:absolute;left:-8%;right:-9%;top:55%;height:2px;background:#9c3624;transform:rotate(-25deg);border-radius:60%}
-.rewrite ins{position:absolute;left:1%;bottom:58%;font:italic .77em/1 Georgia,serif;letter-spacing:-.08em;text-decoration:none;color:#9e3622;transform:rotate(-9deg)}
-.animate .rewrite ins{animation:inkIn .52s .9s both}
-.animate .rewrite del:after{animation:inkIn .4s .64s both;transform-origin:left}
-@keyframes inkIn{from{clip-path:inset(0 100% 0 0);opacity:0}to{clip-path:inset(0);opacity:1}}
+/* Matched t stems and a fine connecting shoulder hide an n. */
+.wordmark .twins{display:inline-block;color:transparent;position:relative;width:.54em;letter-spacing:0}
+.brand .twins svg{position:absolute;left:0;bottom:.056em;display:block;width:.56em;height:.64em;overflow:visible;fill:#101b14;stroke:none}
+.twins .stems{fill:#9a3926}
+.twins .arch{fill:none;stroke:#9a3926;stroke-width:3.4;stroke-linecap:round}
+.animate .twins .arch{animation:joinLetters .85s 1s both}
+@keyframes joinLetters{from{stroke-dasharray:0 70}to{stroke-dasharray:70 70}}
+.shotWord del:after{content:'';position:absolute;left:-8%;right:-9%;top:55%;height:2px;background:#9c3624;transform:rotate(-25deg);border-radius:60%}
 .secretHint p{gap:3px}
 .secretHint .trinket{min-width:42px;min-height:42px;color:#ac772e;display:grid;place-items:center;margin:-8px 0}
 .trinket svg{fill:currentColor;width:20px;height:20px;overflow:visible}
@@ -67,3 +67,20 @@
 .measure:after,.measure:before{content:'';position:absolute;width:10px;height:10px;top:-4px;left:0;transform:rotate(45deg);background:#ffd379}
 .measure:after{right:0;left:auto}
 @media(max-height:540px){#sheet.playing .inner{padding:12px 22px}#sheet.playing h2{display:none}#sheet.playing .gameKicker{display:none}.roundScore{margin-right:48px}#vessel{height:26dvh;margin:14px auto}#holdPour{min-height:45px}}
+#myDrinks:not([hidden]),#rateTicket:not([hidden]){display:block;margin:8px auto;min-height:44px;font:18px var(--title);color:#82371d;text-decoration:underline;text-underline-offset:5px;text-decoration-color:#b7955e}
+#servedList button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:56px;text-align:left;border-top:1px solid #b7955e77;font:20px var(--title)}
+#servedList span{font:16px var(--sans);color:#805120;white-space:nowrap}
+#tastingForm fieldset{border:0;margin:16px 0 0;padding:0;min-width:0;font:16px var(--sans)}
+#tastingForm legend{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#tastingForm label{display:block;text-align:left;margin:19px 0 6px}
+#tastingNote{width:100%;padding:10px;resize:vertical;border:1px solid #b9a47e;background:#fffaf1;font:16px/1.4 var(--sans);color:#18392e;border-radius:3px}
+#tastingForm small{text-align:left;margin:5px 0 8px}
+#reviewStatus:empty{display:none}
+#saveReview:disabled{opacity:.55}
+.stars{position:relative;max-width:280px;height:56px;margin:auto}
+.stars div{display:flex;align-items:center;height:100%}
+.stars span{flex:1;font:clamp(35px,11vw,44px)/1 Georgia,serif;background:linear-gradient(to right,#af7020 var(--fill,0%),#d8c9ae var(--fill,0%));background-clip:text;-webkit-background-clip:text;color:transparent}
+.stars input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer;touch-action:none}
+.stars:has(:focus-visible){outline:2px solid #976026}
+#ratingText{font-size:16px;color:#7f491d}
+#clearStars{font:15px var(--sans);padding:12px 10px;margin:-12px 0;text-decoration:underline;text-underline-offset:3px}

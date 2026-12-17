@@ -121,6 +121,12 @@ body:has(#nightQuiz:not([hidden])){overflow:hidden}
 @media(max-width:570px){.nightRow{gap:6px;flex-wrap:wrap}.nightRow button{padding:7px 10px}}
 
 .nightLabels bdi+bdi:before{content:' · ';white-space:pre;color:#c39d60}
+#barFeedback{border:1px solid #deceb7;border-radius:5px;background:#fffdf7;padding:0 18px}
+#barFeedback summary{font:24px Georgia,serif;cursor:pointer;padding:17px 0}
+#barFeedback>div{padding-bottom:15px}
+.ratingAverages{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:6px;margin-bottom:10px;color:#835325}
+.guestNote{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 18px;border-top:1px solid #deceb7;padding:14px 0;overflow-wrap:anywhere}
+.guestNote p{width:100%;white-space:pre-wrap;color:#273f35}
 </style></head><body>
 <header><b>mattmade</b> Bartender <a href="./">Menu</a><button hidden id="logout">Sign out</button></header>
 <section id="login">
@@ -147,4 +153,4 @@ body:has(#nightQuiz:not([hidden])){overflow:hidden}
 <div class="bookTop"><button id="allRecipes">‹ Recipes</button><span id="bookContext"></span><button id="closeBook" autofocus>Close</button></div>
 <div id="bookContent"></div>
 </dialog>
-<script src="./config.js"></script><script src="./supabase.js"></script><script src="./bar.js?v=5"></script></body></html>
+<script src="./config.js"></script><script src="./supabase.js"></script><script src="./bar.js?v=6"></script></body></html>
