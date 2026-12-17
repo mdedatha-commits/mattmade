@@ -1283,7 +1283,7 @@ html.locked{overflow:hidden;overscroll-behavior:none}
  .tipNote{padding-top:10px;margin-bottom:12px}
 }
 </style>
-<link rel="stylesheet" href="./order.css?v=2"><link rel="manifest" href="./menu.webmanifest"><link rel="apple-touch-icon" href="./mattmade-192.png"><script src="./config.js"></script><link rel="stylesheet" href="./night.css?v=2"></head>
+<link rel="stylesheet" href="./order.css?v=2"><link rel="manifest" href="./menu.webmanifest"><link rel="apple-touch-icon" href="./mattmade-192.png"><script src="./config.js"></script><link rel="stylesheet" href="./night.css?v=3"></head>
 <body>
 <div id="stationery" aria-hidden="true"></div>
 <header><div class="wrap">
@@ -1316,7 +1316,7 @@ html.locked{overflow:hidden;overscroll-behavior:none}
 <path fill="url(#silk)" d="M-1 45H1V56H-1Z"/><circle cy="53" r="2.6" fill="#cd9a4d"/><circle cy="59" r="1.5" fill="#eac881"/>
 </svg>
 </button>
-  <button class="wordmark" onclick="home()" aria-label="mattmade home">ma<span class="twins">tt<svg viewBox="0 0 56 64" aria-hidden="true"><path class="crowns" d="M0 17Q7 14 11 2H14V16H26V19H14V25H6V19H0ZM28 17Q35 14 39 2H42V16H54V19H42V25H34V19H28Z"/><path class="stems" d="M6 19H14V51Q14 64 26 55L27 57Q23 64 15 64Q6 64 6 53ZM34 19H42V51Q42 64 54 55L55 57Q51 64 43 64Q34 64 34 53Z"/><path class="arch" d="M12 36C19 19 38 16 38 36V46"/></svg></span>made<small>Christmas Edition</small></button>
+  <button class="wordmark" onclick="home()" aria-label="mattmade home">matt<i>made</i><small>Christmas Edition</small></button>
  </div>
  <nav aria-label="Main"><button id="mapTab" class="tab" onclick="jump('top')" aria-current="page">Cocktail map</button><button id="menuTab" class="tab" onclick="jump('signatures')">Cocktails</button><button class="tab" id="highTab" onclick="jump('highs')">Highballs</button></nav>
  <div class="headerActions"><button type="button" id="musicToggle" aria-label="Play background music"></button><button id="savedOnly" class="fave" onclick="toggleSaved()" aria-label="Show saved drinks"></button></div>
@@ -1348,8 +1348,8 @@ html.locked{overflow:hidden;overscroll-behavior:none}
 <section id="highs" aria-labelledby="highLabel"><div class="rule"><h2 id="highLabel">Highballs</h2><hr></div><div class="collection" id="longs"></div></section>
 <div id="restore"><button onclick="home()" class="smallLink">Show the full menu ↑</button></div>
 <button id="myDrinks" hidden>Rate my drinks</button><section id="lastDrop" aria-labelledby="gameTitle">
-<div class="gameKicker">Bar games</div><h2 id="gameTitle">Last Drop</h2>
-<p>The secret drink isn’t here. A steady hand can earn clues and a shot.</p>
+<div class="gameKicker">Bar games</div><h2 id="gameTitle">Bar Rush</h2>
+<p>The secret drink isn’t here. Race your friends through 15 seconds of garnish orders. Win clues and a shot.</p>
 <div class="gameButtons"><button class="mainAction" id="openGame">How to play</button><button id="openBoard">Leaderboard</button></div></section>
 </main>
 <div class="wrap"><footer><div class="flex between"><span>Photography &amp; cocktail inspiration by <a href="https://moresavorygoods.com/" target="_blank" rel="noopener noreferrer">More Savory Goods</a></span><button class="smallLink" onclick="jump('top')">Back to top ↑</button><button class="smallLink" id="musicFooter">Play music</button><button class="smallLink" id="musicLoop" aria-pressed="false">Loop music off</button><button class="smallLink" id="sound">Chime on</button><button class="smallLink" id="motion" onclick="toggleMotion()"></button></div>
@@ -1655,6 +1655,7 @@ function detail(i,fromQuiz=false,source=null,dir=0){
   <div class="orderBar">
    <button class="mainAction sendOrder" type="button" onclick="previewOrder()">Send order ${icon('next')}</button>${nav}
   </div>`,'detail');
+ window.offerRating?.(d.key);
  if(dir)revealPanel(sheet,dir*42)
 }
 
@@ -1663,17 +1664,6 @@ function installParty({receipt,call,orderPrize}){
  const prizes={tequila:'Tequila shot',vodka:'Vodka shot'};
  const slot='guest-profile';
  const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
- const timings=[2000,1650,1400];
- // The gold line starts at the supplied height. Only the last two marks move.
- function mark(i,base,ms){
-  const wave=[0,8,10][i]*Math.sin(ms*2*Math.PI/[1,1560,1250][i]);
-  return base+(base%2?wave:-wave)
- }
- function score(ms,i,base){
-  if(ms>=timings[i])return 0;
-  const miss=100*ms/timings[i]-mark(i,base,ms);
-  return Math.round(100*Math.exp(-miss*miss/32))
- }
  let profile,keyPromise,visit=0;
  const key=()=>keyPromise??=receipt(old=>old||{device:random()},slot);
  async function session(action,options={}){
@@ -1728,30 +1718,13 @@ function installParty({receipt,call,orderPrize}){
   return '<button type="button" class="'+kind+'" id="'+id+'">'+text+'</button>'
  }
  function on(id,fn){if($(id))$(id).onclick=fn}
- function boardList(data){
-  const list=$('rankingList');
-  if(!list)return;
-  list.replaceChildren();
-  if(!data.board?.length){list.textContent='No scores yet. Set the first one.';return}
-  let place=0,last;
-  data.board.forEach(([name,points],i)=>{
-   if(last!==points)place=i+1;
-   last=points;
-   const row=document.createElement('li');
-   if(name===data.name)row.className='yourScore';
-   for(const label of [place,name,points]){
-    const cell=document.createElement('bdi');cell.textContent=label;row.append(cell)
-   }
-   list.append(row)
-  })
- }
  function rewards(data){
-  const best=data.best;
+  const best=data.milestone;
   if(best==null)return '';
-  const clues=['You can find it without ordering anything.','It stays near the very top of the menu.','Look for something that swings without a breeze.'];
+  const clues=['You can find it without ordering anything.','Think back to your first impression.','The wrapping is part of the gift.'];
   const earned=[90,160,220].filter(n=>best>=n).length;
-  let body='<div class="rewards"><p>Personal best · '+best+' / 300</p>';
-  if(earned)body+='<details open><summary>Clues · '+earned+' / 3</summary>'+clues.slice(0,earned).map(s=>'<p>'+s+'</p>').join('')+'</details>';
+  let body='<div class="rewards">';
+  if(earned)body+='<details><summary>Clues · '+earned+' / 3</summary>'+clues.slice(0,earned).map(s=>'<p>'+s+'</p>').join('')+'</details>';
   if(earned<3)body+='<small>Next clue at '+[90,160,220][earned]+' points.</small>';
   if(data.prize)body+='<p class="won">'+prizes[data.prize]+' claimed ✓</p>';
   else if(best>=250)body+='<p class="won">One shot earned. Choose one.</p><div class="prizePair">'+action('tequila','Tequila','prize')+action('vodka','Vodka','prize')+'</div>';
@@ -1760,94 +1733,211 @@ function installParty({receipt,call,orderPrize}){
  function prizeButtons(){
   for(const id of Object.keys(prizes))on(id,()=>orderPrize({key:id,name:prizes[id],prize:true}))
  }
+ const labels=['Orange','Cherry','Mint','Ice'];
+ const art=[
+  '<circle cx="32" cy="32" r="27" fill="#e58223"/><circle cx="32" cy="32" r="23" fill="#f7ae33" stroke="#fff5c6" stroke-width="3"/><path d="M32 10v44M10 32h44M16 16l32 32M16 48l32-32" stroke="#fff2bd" stroke-width="2.5"/><circle cx="32" cy="32" r="4" fill="#fffcda"/>',
+  '<path d="M17 39Q39 22 36 6Q36 23 47 42" fill="none" stroke="#604624" stroke-width="3"/><path d="M36 9Q50 4 56 18Q42 21 36 9" fill="#366646"/><circle cx="19" cy="41" r="14" fill="#b42534"/><circle cx="45" cy="45" r="14" fill="#871b36"/><path d="M11 39q1-5 6-6M37 43q1-5 6-6" stroke="#ffbd9a" stroke-width="3" stroke-linecap="round" fill="none"/>',
+  '<path d="M29 51Q-2 48 7 13Q38 19 29 51" fill="#589646"/><path d="M31 48Q18 12 57 5Q67 39 31 48" fill="#226847"/><path d="M16 28L31 52L48 20M31 52V60M38 38l10-4M21 37l-7-3" fill="none" stroke="#aeca73" stroke-width="2.5" stroke-linecap="round"/>',
+  '<path d="M7 15L39 6L57 19L52 51L21 59L6 46Z" fill="#5b98b5" stroke="#487793" stroke-width="2" stroke-linejoin="round"/><path d="M7 15L39 6L57 19L23 28Z" fill="#d0edf2"/><path d="M23 28L57 19L52 51L21 59Z" fill="#86bdce"/><path d="M12 16L23 28L52 20M23 28L21 54M32 33L40 31" stroke="#f4ffff" stroke-width="3" fill="none" stroke-linecap="round"/>'
+ ].map(body=>'<svg viewBox="0 0 64 64" aria-hidden="true">'+body+'</svg>');
+ let rival=null;
+ async function rush(action,args={}){
+  const {device}=await key();
+  return call('bar_rush',{device,action,...args})
+ }
+ const find=(data,name)=>data.board.find(row=>row[0]===name);
+ function challenge(data,name){
+  const opponent=find(data,name);
+  return opponent?name+' · '+opponent[1]+' points to beat':''
+ }
+ const lines=['My ice melts faster than you tap.','Cute warm-up. Ready to play?','I ordered a rival. Still waiting.'];
+ function taunt(name,index){
+  return name+' says “'+lines[index]+'”'
+ }
+ function invitations(box,data){
+  box.replaceChildren();
+  for(const [name,index] of data.inbox){
+   const btn=document.createElement('button');
+   btn.type='button';btn.className='invite';
+   btn.textContent=taunt(name,index)+' Rematch · '+find(data,name)[1]+' pts ›';
+   btn.onclick=()=>{rival=name;lobby()};
+   if(name!==rival)box.append(btn)
+  }
+ }
  function lobby(){
-  panel('Last Drop','<p class="noSecret">The secret drink isn’t here. The clues are.</p><p>Hold to pour. Release right on the gold line. It moves on pours two and three.</p><p>Score 250 / 300 for one tequila or vodka shot. Unlimited tries, one prize per player.</p><form id="playName">'+nameField('playerName')+'<small>Only your best score and nickname go on the leaderboard.</small><button id="startPour" class="mainAction">Start pouring</button></form>'+action('scores','Leaderboard &amp; clues','gameText'));
+  panel('Bar Rush','<p class="noSecret">The secret drink isn’t here. The clues are.</p><div id="rematches"></div><p>Tap the garnishes from left to right. You have 15 seconds. Build a streak for bonus points. A miss costs 5 points and a short pause.</p><p>250 points earns one tequila or vodka shot. Unlimited tries, one prize per guest.</p><form id="playName">'+nameField('playerName')+'<small>Scores and nicknames appear on the leaderboard.</small><button id="startRush" class="mainAction">Start round</button></form>'+action('scores','Leaderboard &amp; clues','gameText'));
   fill('playerName');
   on('scores',leaderboard);
+  const box=$('rematches');
+  rush('board').then(data=>{
+   if(!box.isConnected)return;
+   if(rival)box.textContent=challenge(data,rival);
+   else invitations(box,data)
+  }).catch(()=>{});
   $('playName').onsubmit=async e=>{
    e.preventDefault();
-   const btn=$('startPour');if(btn.disabled)return;
+   const btn=$('startRush');if(btn.disabled)return;
    btn.disabled=true;
    const who=await join($('playerName'));
-   if(!btn.isConnected)return;
+   if(!btn.isConnected||!sheet.open)return;
    if(who)start();else btn.disabled=false
   }
  }
- async function leaderboard(){
-  const current=panel('Leaderboard','<p class="noSecret">The secret drink isn’t here. The clues are.</p><ol id="rankingList">Checking scores…</ol><div id="playerRewards"></div>'+action('toGame','Back to game'));
+ function boardList(data){
+  const list=$('rankingList');
+  list.replaceChildren();
+  invitations($('rematches'),data);
+  if(!data.board.length){list.textContent='No scores yet. Set the first one.';return}
+  let place=0,last;
+  data.board.forEach(([name,points,sent],i)=>{
+   if(last!==points)place=i+1;
+   last=points;
+   const row=document.createElement('li');
+   if(name===data.name)row.className='yourScore';
+   for(const label of [place,name,points]){
+    const cell=document.createElement('bdi');cell.textContent=label;row.append(cell)
+   }
+   const btn=document.createElement('button');
+   btn.type='button';
+   if(name===data.name){
+    btn.textContent='You';btn.disabled=true
+   }else if(points<data.best){
+    btn.textContent=sent?'Sent ✓':'Tease';btn.disabled=sent;
+    btn.onclick=()=>tease(data,name)
+   }else{
+    btn.textContent='Race';
+    btn.onclick=()=>{rival=name;lobby()}
+   }
+   row.append(btn);list.append(row)
+  })
+ }
+ function tease(data,name){
+  panel('Talk a little trash','<p id="quip"></p><button type="button" id="switchLine" class="gameText">Another line ↻</button><p id="gap"></p><small>They’ll see this in Bar Rush until they catch up.</small>'+action('sendTease','Send rematch challenge')+action('scores','Back to leaderboard','gameText'));
+  let phrase=0;
+  $('quip').textContent=taunt(data.name,phrase);
+  on('switchLine',()=>{phrase=(phrase+1)%lines.length;$('quip').textContent=taunt(data.name,phrase)});
+  $('gap').textContent='You’re '+(data.best-find(data,name)[1])+' points ahead of '+name+'.';
+  on('scores',leaderboard);
+  on('sendTease',async e=>{
+   const btn=e.currentTarget;btn.disabled=true;
+   try{
+    $('switchLine').disabled=true;
+    const result=await rush('tease',{rival:name,phrase});
+    if(btn.isConnected)leaderboard(result.changed?'Scores changed. Check the standings.':'Rematch sent to '+name+'.')
+   }catch{if(btn.isConnected){$('switchLine').disabled=false;btn.disabled=false;btn.textContent='Try again'}}
+  })
+ }
+ async function leaderboard(message){
+  rival=null;
+  panel('Leaderboard','<p class="noSecret">Bar Rush · The secret drink isn’t here.</p><div id="rematches"></div><small id="boardMsg" role="status"></small><ol id="rankingList">Checking scores…</ol><div id="playerRewards"></div>'+action('toGame','Play Bar Rush'));
+  const list=$('rankingList');
+  if(typeof message==='string')$('boardMsg').textContent=message;
   on('toGame',lobby);
-  try{
-   const data=await session('board');
-   if(current!==visit||!$('rankingList'))return;
-   boardList(data);$('playerRewards').innerHTML=rewards(data);prizeButtons()
-  }catch{if(current===visit&&$('rankingList'))$('rankingList').textContent='Scores unavailable. Try again shortly.'}
+  let prior;
+  async function refresh(){
+   if(!list.isConnected||!sheet.open)return;
+   try{
+    const data=await rush('board');
+    if(!list.isConnected)return;
+    const stamp=JSON.stringify([data.board,data.inbox,data.prize,data.milestone]);
+    if(stamp!==prior){
+     boardList(data);$('playerRewards').innerHTML=rewards(data);prizeButtons();prior=stamp
+    }
+   }catch{if(list.isConnected&&!prior)list.textContent='Reconnecting…'}
+   if(list.isConnected)setTimeout(refresh,5000)
+  }
+  refresh()
  }
  function retry(fn){
   panel('One moment','<p>Check your connection and try again.</p>'+action('retryRound','Retry')+action('backGame','Back to game','gameText'));
   on('retryRound',fn);on('backGame',lobby)
  }
  async function start(){
-  const current=panel('Last Drop','<p id="setting">Chilling the glasses…</p>');
+  const current=panel('Bar Rush','<p id="setting">Slicing the oranges…</p>');
   try{
-   const round=await session('start');
+   const round=await rush('start');
    if(current!==visit||!$('setting'))return;
-   if(!round.name)return lobby();
-   pour(round,[])
+   play(round)
   }catch{if(current===visit&&$('setting'))retry(start)}
  }
- function pour(round,taps){
-  const i=taps.length,level=round.targets[i],speed=timings[i];
-  panel('Last Drop','<div class="roundScore"><span>Pour '+(i+1)+' of 3</span><span>'+taps.reduce((s,t,j)=>s+score(t,j,round.targets[j]),0)+' pts</span></div>'+
-  '<div id="vessel" class="pour'+i+'" style="--goal:'+level+'%"><div class="iceGlass"><div id="juice"></div><i></i><i></i><i></i></div><div class="measure" aria-hidden="true"></div><div class="glassMark">✧</div></div>'+
-  '<p id="grade" aria-live="polite">Release at the gold line.</p>'+action('holdPour','Hold to pour')+'<small id="speedNote">'+['Steady mark','Moving mark','Fast moving mark'][i]+'</small>','playing');
-  const btn=$('holdPour'),liquid=$('juice');
-  let startAt=null,ended=false,frame,pointer;
-  const vessel=$('vessel');
-  function paint(ms){
-   vessel.style.setProperty('--goal',mark(i,level,ms)+'%');
-   liquid.style.height=ms/speed*100+'%'
-  }
+ function play(round){
+  const pads=art.map((img,i)=>'<button type="button" aria-keyshortcuts="'+(i+1)+'">'+img+labels[i]+'</button>').join('');
+  panel('Bar Rush','<div class="roundScore"><span id="clock">15.0s</span><b id="points">0 pts</b></div><div class="timeTrack"><i id="timeLeft"></i></div><div id="targetLine"></div><div id="recipeStrip"></div><div id="hintLine" aria-live="polite">Ready…</div><div id="pads">'+pads+'</div>','playing');
+  const tray=$('pads'),strip=$('recipeStrip'),hint=$('hintLine'),meter=$('timeLeft'),buttons=[...tray.children];
+  const taps=[],keys=round.keys;
+  let cursor=0,points=0,streak=0,top=0,next=0,finished=false;
+  const goal=find(round,rival)||round.board.slice().reverse().find(([name,n])=>name!==round.name&&n>=(round.best||0));
+  $('targetLine').textContent=goal?'Beat '+goal[0]+' · '+goal[1]:'Personal best · '+(round.best??'—');
   function draw(){
-   if(!btn.isConnected||ended)return;
-   const ms=performance.now()-startAt;
-   if(ms>=speed)return end();
-   paint(ms);frame=requestAnimationFrame(draw)
+   if(cursor%3===0){
+    strip.innerHTML=keys.slice(cursor,cursor+3).map(i=>'<span role="img" aria-label="'+labels[i]+'">'+art[i]+'</span>').join('')
+   }
+   Array.from(strip.children).forEach((item,i)=>item.className=i===cursor%3?'nextKey':i<cursor%3?'checked':'')
   }
-  function begin(){
-   if(startAt!==null||ended)return;
-   startAt=performance.now();
-   btn.textContent='Release!';btn.classList.add('pouring');
-   draw()
+  draw();
+  const begins=performance.now()+1900;
+  function press(i){
+   const ms=Math.floor(performance.now()-begins);
+   if(finished||ms<next||ms>=15000)return;
+   taps.push(ms*4+i);
+   const correct=keys[cursor]===i;
+   if(correct){
+    cursor++;streak++;top=Math.max(top,streak);
+    const bonus=Math.min(2,Math.floor(streak/9));
+    points+=4+bonus+(cursor%3===0?6:0);next=ms+60;
+    hint.textContent=streak+' in a row'+(bonus?' · +'+bonus+' per tap':'');
+    draw()
+   }else{
+    points=Math.max(0,points-5);streak=0;next=ms+350;
+    hint.textContent='Wrong garnish · −5';
+    tray.classList.add('miss');setTimeout(()=>tray.classList.remove('miss'),350)
+   }
+   $('points').textContent=points+' pts';
+   if(document.documentElement.classList.contains('animate'))buttons[i].animate([{transform:'scale(.92)'},{transform:'scale(1)'}],{duration:130})
   }
-  function end(){
-   if(startAt===null||ended||!btn.isConnected)return;
-   ended=true;cancelAnimationFrame(frame);
-   const ms=Math.min(speed,Math.round(performance.now()-startAt)),points=score(ms,i,level);
-   paint(ms);
-   taps.push(ms);
-   btn.disabled=true;btn.classList.remove('pouring');
-   btn.textContent='+'+points+' points';
-   $('grade').textContent=points>=95?'Right on the line!':ms>=speed?'Over the rim!':ms/speed*100>mark(i,level,ms)?'Over the line.':'Short of the line.';
-   $('speedNote').textContent=i===2?'Adding up your round…':'Next glass coming up…';
-   setTimeout(()=>{if(btn.isConnected&&sheet.open)i===2?finish(round.round,taps):pour(round,taps)},950)
+  buttons.forEach((btn,i)=>{
+   btn.onpointerdown=e=>{if(e.button===0&&e.isPrimary){e.preventDefault();press(i)}};
+   btn.onclick=e=>{if(e.detail===0)press(i)}
+  });
+  sheet.addEventListener('keydown',keyboard);
+  function keyboard(e){
+   if(!tray.isConnected)return sheet.removeEventListener('keydown',keyboard);
+   if(!e.repeat&&/^[1-4]$/.test(e.key))press(Number(e.key)-1)
   }
-  btn.onpointerdown=e=>{
-   if(!e.isPrimary||e.button!==0)return;
-   e.preventDefault();pointer=e.pointerId;btn.setPointerCapture(pointer);begin()
-  };
-  btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=e=>{if(e.pointerId===pointer)end()};
-  btn.oncontextmenu=e=>e.preventDefault();
-  btn.onkeydown=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();if(!e.repeat)begin()}};
-  btn.onkeyup=e=>{if([' ','Enter'].includes(e.key))end()};
+  function tick(){
+   if(!tray.isConnected||!sheet.open){sheet.removeEventListener('keydown',keyboard);return}
+   const elapsed=performance.now()-begins;
+   if(elapsed>=15000){
+    finished=true;sheet.removeEventListener('keydown',keyboard);
+    finish(round.round,taps,top);return
+   }
+   if(elapsed<0)hint.textContent=elapsed<-900?'Get ready…':'Left to right…';
+   else{
+    if(!taps.length)hint.textContent='Go!';
+    meter.style.transform='scaleX('+(1-elapsed/15000)+')';
+    $('clock').textContent=((15000-elapsed)/1000).toFixed(1)+'s'
+   }
+   requestAnimationFrame(tick)
+  }
+  tick()
  }
- async function finish(game_id,taps){
-  const current=panel('Last Drop','<p id="setting">Saving your round…</p>');
+ async function finish(game_id,taps,top){
+  const current=panel('Time’s up','<p id="setting">Checking the standings…</p>');
   try{
-   const data=await session('finish',{game_id,taps});
+   const data=await rush('finish',{game_id,taps});
    if(current!==visit||!$('setting'))return;
-   panel(data.score+' / 300',rewards(data)+action('playAgain','Pour again')+action('scores','Leaderboard','gameText'));
+   const place=1+data.board.filter(row=>row[1]>data.best).length;
+   const passed=data.board.filter(([name,n])=>name!==data.name&&n<data.score&&n>=(data.before??0));
+   const opponent=find(data,rival)||passed[0]||data.board.slice().reverse().find(([name,n])=>name!==data.name&&n>=data.score);
+   panel(data.score+' pts','<p id="resultLine"></p><small>Rank #'+place+' · Best '+data.best+' · Streak '+top+'</small>'+action('playAgain','Play again')+action('scores','Leaderboard &amp; rematches','gameText')+rewards(data));
+   let line=data.score>(data.before??-1)?'New personal best!':'Your record lives to fight another round.';
+   if(opponent){
+    const gap=data.score-opponent[1];
+    line=gap>0?'You beat '+opponent[0]+' by '+gap+'!':gap===0?'Dead heat with '+opponent[0]+'!':(-gap+1)+' more points to beat '+opponent[0]+'.'
+   }
+   $('resultLine').textContent=line;
    prizeButtons();on('playAgain',start);on('scores',leaderboard)
-  }catch{if(current===visit&&$('setting'))retry(()=>finish(game_id,taps))}
+  }catch{if(current===visit&&$('setting'))retry(()=>finish(game_id,taps,top))}
  }
  on('openGame',lobby);on('openBoard',leaderboard);
  return {nameField,fill,join,key,prizes}
@@ -1895,8 +1985,8 @@ function installParty({receipt,call,orderPrize}){
   for(const id of Object.keys(party.prizes))if(items[id])return '1 × '+party.prizes[id];
   return all.filter(d=>items[d.key]).map(d=>items[d.key]+' × '+d.name).join('\n')
  }
- // Keep the original receipt tokens on this browser after pickup. Supabase
- // verifies each item and served status before returning or changing a review.
+ // Keep the original receipt tokens on this browser from confirmation onward. Supabase
+ // verifies each item and ticket before returning or changing a review.
  const archive='served-drinks';
  const menuReviews=$('myDrinks');
  async function rememberDrink({token,number,items}){
@@ -1904,6 +1994,16 @@ function installParty({receipt,call,orderPrize}){
   menuReviews.hidden=false
  }
  receipt(null,archive).then(list=>{if(list?.length)menuReviews.hidden=false}).catch(()=>{});
+ window.offerRating=async id=>{
+  const area=sheet.querySelector('.caution');
+  if(!area)return;
+  const list=await receipt(null,archive).catch(()=>null);
+  const ticket=list?.find(t=>Object.hasOwn(t.items,id));
+  if(!ticket||!area.isConnected)return;
+  const button=document.createElement('button');
+  button.className='gameText';button.textContent='Rate this drink';
+  button.onclick=()=>review(ticket,String(id));area.after(button)
+ };
  function reviewPanel(title,body){
   popup('<div class="inner"><div class="gameKicker">My drinks</div><h2 id="sheetTitle"></h2>'+body+'</div>','ticket pourGame tasting');
   $('sheetTitle').textContent=title
@@ -2057,7 +2157,12 @@ function installParty({receipt,call,orderPrize}){
    first=true;return {...old,seen:true}
   }).catch(()=>{first=true});
   if(!first||active?.token!==ticket.token||active.status!=='Ready')return;
-  showTicket();
+  if(sheet.open&&sheet.classList.contains('pourGame')){
+   const ready=document.createElement('div');
+   ready.className='readyFlag';ready.setAttribute('role','status');
+   ready.textContent='Ticket #'+ticket.number+' is ready for pickup!';
+   sheet.prepend(ready)
+  }else showTicket();
   {
    try{
     if($('sound').getAttribute('aria-pressed')==='true'){
@@ -2122,7 +2227,7 @@ function installParty({receipt,call,orderPrize}){
   sheet.classList.toggle('readyTicket',ready);
   alertControls();
   sheet.querySelector('.ongoingNote').textContent=ready?'Your drink is ready! Pick it up at the bar.':served?'Served. Enjoy!':ongoing?'You already have an ongoing ticket.':'Order received. Listen for your number.';
-  if(served){
+  {
    const ticket=active;
    $('rateTicket').hidden=false;
    $('rateTicket').onclick=()=>Object.keys(ticket.items).length===1?review(ticket,Object.keys(ticket.items)[0]):menuReviews.click()
@@ -2164,7 +2269,7 @@ function installParty({receipt,call,orderPrize}){
     return
    }
    if(!result?.number)throw Error('Unconfirmed');
-   if(result.status==='Served'&&(previous?.status!=='Served'||previous?.token!==token)){
+   if(!previous?.number||previous.token!==token){
     await rememberDrink({token,...result}).catch(()=>{})
    }
    active={token,...result,alerts:stored.alerts,seen:stored.seen};
@@ -2199,7 +2304,7 @@ function installParty({receipt,call,orderPrize}){
   if(active&&active.status!=='Served')return showTicket(true);
   const drink=reward||all[current],offset=sheet.scrollTop;
   popup(`<div class="inner"><p class="overline">Review your order</p>
-   <h2 id="sheetTitle">${drink.name}</h2>${reward?'<span class="notes">Last Drop · One-time prize</span>':notes(drink)}
+   <h2 id="sheetTitle">${drink.name}</h2>${reward?'<span class="notes">Bar game · One-time prize</span>':notes(drink)}
    <form id="orderForm">
    ${party.nameField('guestName')}
    <p class="reason">One drink per order. You can order again once your drink is served.</p>

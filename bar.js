@@ -146,7 +146,7 @@
    for(const id of Object.keys(o.items)){
     if(drinksSeen.has(id))repeat??=who('Who was first to order the same drink twice?',o,id);
     if(highballs.includes(id))firstHighball??=who('Who kicked off the highballs?',o,id);
-    if(id==='vodka'||id==='tequila')firstPrize??=who('Who claimed the first Last Drop prize?',o,id);
+    if(id==='vodka'||id==='tequila')firstPrize??=who('Who claimed the first game prize?',o,id);
     drinksSeen.add(id)
    }
    variety.set(o.guest,drinksSeen.size)
