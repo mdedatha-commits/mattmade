@@ -130,3 +130,10 @@
 #recipeStrip .echo.nextKey{background:#fce3ac}
 #recipeStrip .echo svg{width:100%}
 #hintLine{font-size:clamp(14px,4.2vw,16px)}
+.padArea{position:relative}
+#pads[inert]{opacity:.12;filter:blur(2px)}
+#rushCount{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#ffda95;background:#112f2566;pointer-events:none}
+#rushCount span{font:600 13px/1.2 var(--sans);text-transform:uppercase;letter-spacing:.23em;margin:0 0 9px 4px;color:#fff3da}
+#rushCount b{display:grid;place-items:center;width:1.24em;height:1.24em;border-radius:50%;border:2px solid #dfb875;box-shadow:0 0 0 5px #dfb87526,0 0 25px #efc6801a;background:#15372b;font:normal clamp(82px,13dvh,118px)/1 var(--title);font-variant-numeric:lining-nums tabular-nums}
+#hintLine.go{font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#ffdc91;transform:scale(1.35)}
+@media(max-height:500px){#rushCount span{display:none}#rushCount b{font-size:64px}}

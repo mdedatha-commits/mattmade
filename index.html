@@ -1283,7 +1283,7 @@ html.locked{overflow:hidden;overscroll-behavior:none}
  .tipNote{padding-top:10px;margin-bottom:12px}
 }
 </style>
-<link rel="stylesheet" href="./order.css?v=2"><link rel="manifest" href="./menu.webmanifest"><link rel="apple-touch-icon" href="./mattmade-192.png"><script src="./config.js"></script><link rel="stylesheet" href="./night.css?v=4"></head>
+<link rel="stylesheet" href="./order.css?v=2"><link rel="manifest" href="./menu.webmanifest"><link rel="apple-touch-icon" href="./mattmade-192.png"><script src="./config.js"></script><link rel="stylesheet" href="./night.css?v=5"></head>
 <body>
 <div id="stationery" aria-hidden="true"></div>
 <header><div class="wrap">
@@ -1417,8 +1417,11 @@ function tall(d){
 }
 
 let onlySaved=false,saved=new Set();
-const favKey='mattmade-guest-hearts-v1';
-try{saved=new Set(JSON.parse(localStorage.getItem(favKey)||localStorage.getItem('aftertaste-guest-hearts-v1')||'[]').filter(k=>all.some(d=>d.key===k)))}catch{}
+try{
+ for(const key of ['mattmade-guest-hearts-v1','mattmade-christmas-secret-redeemed','mattmade-christmas-secret-redeemed-found'])localStorage.removeItem(key)
+}catch{}
+const favKey='mattmade-guest-hearts-v2';
+try{saved=new Set(JSON.parse(localStorage.getItem(favKey)||'[]').filter(k=>all.some(d=>d.key===k)))}catch{}
 const liked=d=>saved.has(d.key);
 const picture=d=>d.i>7?tall(d):'<span class="frame photo'+d.i+'" style="--disc:'+ [67.7,64,64,67.5,68.5,65.6,64,67][d.i]+'%;--focus:'+ [65,61,60,64,65,61.5,61,65][d.i] + '%"><img alt="" src="'+photos[d.key]+'"></span>';
 const tones=d=>'<span class="tones">'+d.a+'<i></i>'+d.b+'</span>';
@@ -1926,7 +1929,7 @@ function installParty({receipt,call,orderPrize}){
  }
  function play(round){
   const pads=art.map((img,i)=>'<button type="button" aria-keyshortcuts="'+(i+1)+'">'+img+labels[i]+'</button>').join('');
-  panel('Bar Rush','<div class="roundScore"><span id="clock">15.0s</span><b id="points">0 pts</b></div><div class="timeTrack"><i id="timeLeft"></i></div><div id="targetLine"></div><div id="recipeStrip"></div><div id="hintLine" aria-live="polite">Ready…</div><div id="pads">'+pads+'</div>','playing');
+  panel('Bar Rush','<div class="roundScore"><span id="clock">15.0s</span><b id="points">0 pts</b></div><div class="timeTrack"><i id="timeLeft"></i></div><div id="targetLine"></div><div id="recipeStrip"></div><div id="hintLine" aria-live="polite">Ready…</div><div class="padArea"><div id="pads" inert>'+pads+'</div><div id="rushCount" role="status" aria-live="assertive" aria-atomic="true"><span>Get ready</span><b>3</b></div></div>','playing');
   const tray=$('pads'),strip=$('recipeStrip'),hint=$('hintLine'),meter=$('timeLeft'),buttons=[...tray.children];
   const taps=[],keys=round.keys;
   let cursor=0,points=0,streak=0,top=0,next=0,finished=false;
@@ -1951,10 +1954,21 @@ function installParty({receipt,call,orderPrize}){
    else if(position===0&&(row===3||row===6))hint.textContent=width()+' garnishes now!'
   }
   draw();
-  const begins=performance.now()+1900;
+  const countdown=$('rushCount'),numeral=countdown.querySelector('b');
+  const begins=performance.now()+3000;
+  let beat=0;
+  function countIn(n){
+   if(beat===n)return;
+   beat=n;
+   numeral.textContent=String(n);
+   if(document.documentElement.classList.contains('animate')){
+    numeral.animate([{transform:'scale(1.2)'},{transform:'scale(1)'}],{duration:370,easing:'ease-out'});
+   }
+  }
+  hint.textContent='Tap left to right';
   function press(i){
    const ms=Math.floor(performance.now()-begins);
-   if(finished||ms<next||ms>=15000)return;
+   if(tray.inert||finished||ms<next||ms>=15000)return;
    taps.push(ms*4+i);
    const correct=keys[cursor]%4===i;
    if(correct){
@@ -1996,9 +2010,13 @@ function installParty({receipt,call,orderPrize}){
     finished=true;sheet.removeEventListener('keydown',keyboard);
     finish(round.round,taps,top);return
    }
-   if(elapsed<0)hint.textContent=elapsed<-900?'Get ready…':'Left to right…';
+   if(elapsed<0)countIn(Math.ceil(-elapsed/1000));
    else{
-    if(!taps.length)hint.textContent='Go!';
+    if(countdown.isConnected){
+     countdown.remove();tray.inert=false;
+     hint.textContent='Go!';hint.classList.add('go');
+    }
+    if(taps.length||elapsed>1000)hint.classList.remove('go');
     meter.style.transform='scaleX('+(1-elapsed/15000)+')';
     $('clock').textContent=((15000-elapsed)/1000).toFixed(1)+'s'
    }
@@ -2036,7 +2054,9 @@ function installParty({receipt,call,orderPrize}){
  const dock=$('ticketDock'),view=$('viewTicket');
  let active=null,busy=false,failed=false;
  const database=new Promise((resolve,reject)=>{
-  const open=indexedDB.open('mattmade-'+url,1);
+  // Retire the old store in the background. An older tab may still have it open.
+  indexedDB.deleteDatabase('mattmade-'+url);
+  const open=indexedDB.open('mattmade-v2-'+url,1);
   open.onupgradeneeded=()=>open.result.createObjectStore('receipt');
   open.onsuccess=()=>resolve(open.result);
   open.onerror=()=>reject(open.error)
@@ -2595,7 +2615,7 @@ buildMap();renderMenu();
  }
 
  // Keep the ornament redemption separate from game rewards.
- const key='mattmade-christmas-secret-redeemed';
+ const key='mattmade-christmas-secret-redeemed-v2';
  const corrected='<span class="shotWord"><del>drink</del> <ins>shot</ins></span>';
  let found=false;
  try{found=!!localStorage.getItem(key+'-found')}catch{}

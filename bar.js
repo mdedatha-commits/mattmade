@@ -10,7 +10,8 @@
   $('instructions').textContent='';
   return
  }
- const db=supabase.createClient(url,key,{auth:{storageKey:'mattmade-staff-'+url,detectSessionInUrl:false}});
+ try{localStorage.removeItem('mattmade-staff-'+url)}catch{}
+ const db=supabase.createClient(url,key,{auth:{storageKey:'mattmade-staff-v2-'+url,detectSessionInUrl:false}});
  let orders=[],completed=false,loaded=false,live=false,reading=false,again=false,timer,lastRead;
  const sending=new Set();
  // Recipes are read through staff RLS and stay in memory until sign-out.
@@ -128,14 +129,61 @@
  }
  const quiz=$('nightQuiz'),answer=$('nightAnswer'),next=$('nightNext');
  let deck=[],position=0,revealed=false,expanded=false;
- function winners(question,totals,unit='drink'){
-  const high=Math.max(...totals.values());
+ function winners(question,totals,unit='drink',extreme=Math.max){
+  const high=extreme(...totals.values());
   const leaders=[...totals].filter(([,n])=>n===high).map(([name])=>name);
   const tied=leaders.length>1;
   return [question,leaders,high+' '+unit+(high===1?'':'s')+(tied?' each · It’s a tie!':'')];
  }
- function startQuiz(guests,drinks,pours){
-  if(!loaded||!orders.length)return;
+ function gameRounds(players){
+  if(!players.length)return [];
+  const scores=new Map(),sent=new Map(),received=new Map();
+  for(const p of players){
+   scores.set(p.nickname,p.best);
+   if(p.sent)sent.set(p.nickname,p.sent);
+   if(p.received)received.set(p.nickname,p.received)
+  }
+  const rounds=[];
+  if(sent.size)rounds.push(winners('Who sent the most teases?',sent,'tease'));
+  if(received.size)rounds.push(winners('Who got teased the most?',received,'tease'));
+  if(scores.size>1&&new Set(scores.values()).size>1){
+   rounds.push(winners('Who had the lowest personal best in Bar Rush?',scores,'point',Math.min))
+  }
+  rounds.push(winners('Who topped the Bar Rush leaderboard?',scores,'point'));
+  return rounds
+ }
+ async function startQuiz(guests,drinks,pours){
+  if(!loaded||!summarizing)return;
+  const play=$('startQuiz'),status=$('quizStatus');
+  play.disabled=true;status.textContent='Loading game results…';
+  let extras=[];
+  try{
+   const {data,error}=await db.rpc('bar_game_stats').abortSignal(AbortSignal.timeout(7000));
+   if(error)throw error;
+   extras=gameRounds(data)
+  }catch{
+   if(!play.isConnected)return;
+   status.textContent='Game results unavailable. Try again.';
+   play.disabled=false;
+   if(orders.length){
+    const skip=node('button','Play drinks only');
+    skip.onclick=()=>presentQuiz(guests,drinks,pours,[]);
+    status.append(' ',skip)
+   }
+   return
+  }
+  if(!loaded||!play.isConnected)return;
+  play.disabled=false;
+  if(!extras.length&&!orders.length){status.textContent='Place an order or finish a game to unlock the quiz.';return}
+  status.textContent='';
+  presentQuiz(guests,drinks,pours,extras)
+ }
+ function presentQuiz(guests,drinks,pours,extras){
+  deck=orders.length?orderRounds(guests,drinks,pours,extras):extras;
+  position=0;showRound(false);quiz.hidden=false;
+  $('board').inert=true;document.querySelector('header').inert=true;next.focus()
+ }
+ function orderRounds(guests,drinks,pours,extras){
   const first=orders[0];
   const seen=new Map(),variety=new Map();
   let repeat,firstHighball,firstPrize;
@@ -159,16 +207,15 @@
   const last=orders[orders.length-1];
   const personal=[repeat,firstPrize,firstHighball,solo,widest].filter(Boolean);
   if(!personal.length&&orders.length>1)personal.push(who('Who placed the latest order?',last,Object.keys(last.items)[0]));
-  deck=[
+  return [
    opener,
    ...personal.slice(0,2),
    ['How many drinks did we order altogether?',[String(pours)],guests.size+' guest'+(guests.size===1?'':'s')+' at the bar'],
    ...personal.slice(2),
+   ...extras,
    winners('Which drinks were ordered the most?',drinks),
    winners('Who ordered the most drinks?',guests)
   ];
-  position=0;showRound(false);quiz.hidden=false;
-  $('board').inert=true;document.querySelector('header').inert=true;next.focus()
  }
  function showRound(show){
   revealed=show;
@@ -280,10 +327,11 @@
   }
   const dashboard=node('section',null,'summary');
   const title=node('div',null,'summaryTitle'),play=node('button','Play the quiz');
-  play.id='startQuiz';play.disabled=!orders.length;
+  play.id='startQuiz';
   play.onclick=()=>startQuiz(guests,drinks,pours);
   title.append(node('h2','Event summary'),play);
-  dashboard.append(title);
+  const quizStatus=node('p');quizStatus.id='quizStatus';quizStatus.setAttribute('role','status');
+  dashboard.append(title,quizStatus);
   const count=(n,label)=>n+' '+label+(n===1?'':'s');
   dashboard.append(node('p',count(pours,'drink')+' ordered · '+count(orders.length,'ticket')+' · '+count(guests.size,'distinct name')));
   const counts=node('dl',null,'counts');
