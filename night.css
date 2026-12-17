@@ -5,14 +5,30 @@
 .secretHint .trinket,#parcel{position:relative;width:44px;height:44px;flex:none;display:grid;place-items:center;margin:-10px 0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
 .trinket svg{fill:#bd7f22;stroke:#966018;stroke-width:.65;width:20px;height:20px;overflow:visible}
 .trinket:last-child svg{stroke:#245444;fill:none;stroke-width:1.55;stroke-linecap:round}
-.animate .trinket svg{animation:littleSpin 1.5s .55s cubic-bezier(.3,0,.15,1),littleGlint 8s 4s ease-in-out infinite}
-.animate .trinket:last-child svg{animation-delay:.85s,8s;animation-direction:reverse,normal}
+.animate .trinket svg{animation:littleSpin 1.5s .55s cubic-bezier(.3,0,.15,1),littleGlint 5.2s 3s ease-in-out infinite}
+.animate .trinket:last-child svg{animation-name:littleSpin,snowDrift;animation-delay:.85s,5.6s;animation-direction:reverse,normal}
 @keyframes littleSpin{0%{transform:rotate(0)}42%{transform:rotate(195deg) scale(1.16)}100%{transform:rotate(360deg)}}
-@keyframes littleGlint{0%,20%,100%{transform:none}10%{transform:rotate(12deg) scale(1.09)}}
+@keyframes littleGlint{
+ 0%,38%,100%{transform:none;fill:#bd7f22}
+ 9%{transform:rotate(-9deg) scale(.96)}
+ 21%{transform:rotate(24deg) scale(1.19);fill:#e4a83f}
+ 31%{transform:rotate(-4deg) scale(1.04)}
+}
+@keyframes snowDrift{
+ 0%,46%,100%{transform:none}
+ 14%{transform:translate(-1.5px,-3px) rotate(-16deg)}
+ 32%{transform:translate(1.5px,1px) rotate(14deg)}
+}
 #parcel{margin-inline:-10px;color:#963f30}
 #parcel svg{width:21px;height:21px;stroke:none;fill:currentColor;transform-origin:50% 90%}
-.animate #parcel svg{animation:ribbonTilt 7s ease-in-out infinite}
-@keyframes ribbonTilt{0%,16%,100%{transform:none}5%{transform:rotate(-8deg)}10%{transform:rotate(5deg)}}
+.animate #parcel svg{animation:ribbonTilt 4.4s ease-in-out infinite}
+@keyframes ribbonTilt{
+ 0%,35%,100%{transform:none}
+ 7%{transform:rotate(-12deg)}
+ 15%{transform:translateY(-2.5px) rotate(10deg)}
+ 22%{transform:rotate(-6deg)}
+ 28%{transform:rotate(3deg)}
+}
 #parcel span{position:absolute;right:44px;bottom:calc(50% + 4px);white-space:nowrap;font:italic 15px/1.2 var(--sans);color:#753b2c;pointer-events:none}
 .animate #parcel span:not(:empty){animation:giftReply 2.65s ease both}
 @keyframes giftReply{0%,100%{opacity:0;transform:translateY(3px)}10%,85%{opacity:1;transform:none}}
