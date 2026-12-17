@@ -1,28 +1,22 @@
 .brand .wordmark{font-kerning:normal;letter-spacing:-.045em;color:#162d22}
 .brand .wordmark small{letter-spacing:.245em}
 .shotWord del:after{content:'';position:absolute;left:-8%;right:-9%;top:55%;height:2px;background:#9c3624;transform:rotate(-25deg);border-radius:60%}
-.secretHint p{display:grid;grid-template-columns:44px minmax(0,clamp(206px,21vw,250px)) 44px;gap:6px;align-items:center}
-.secretHint .huntCopy{display:block;color:inherit}
-.huntCopy strong{display:block}
-.secretHint .trinket,#parcel{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;isolation:isolate}
-.secretHint .trinket{width:44px;border-radius:50%;color:#8b551b}
-.trinket:before,#parcel:before{content:'';position:absolute;inset:2px;border-radius:inherit;z-index:-1;border:1px solid #b38b4e;background:linear-gradient(145deg,#fff9e9,#f1e0c2);box-shadow:inset 0 1px 1px #ffffffe0,0 2px 0 #94704073,0 4px 8px #4b301420;transition:transform .17s,box-shadow .17s}
-.trinket svg{fill:#bd7f22;stroke:#966018;stroke-width:.7;width:22px;height:22px;overflow:visible}
-.trinket:last-child svg{color:#245444;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round}
-.trinket:after{content:'';position:absolute;inset:2px;border:1px solid #aa7a33;border-radius:50%;opacity:0;pointer-events:none}
-.animate .trinket:after{animation:tapRing 5s 1.4s ease-out infinite}
-.animate .trinket svg{animation:tapWink 5s 1.4s ease-in-out infinite}
-.animate .trinket:last-child:after,.animate .trinket:last-child svg{animation-delay:3.9s}
-@keyframes tapRing{0%{transform:scale(.92);opacity:0}4%{opacity:.78}24%,100%{transform:scale(1.48);opacity:0}}
-@keyframes tapWink{0%,20%,100%{transform:none}6%{transform:scale(1.18) rotate(-14deg)}13%{transform:scale(1.05) rotate(15deg)}}
-#parcel{border-radius:24px;color:#fff4d6;font:italic 16px/1.25 var(--title);gap:7px;padding:0 16px}
-#parcel:before{inset:4px 1px;background:linear-gradient(155deg,#a34431,#75291e);border-color:#9a5229;box-shadow:inset 0 0 0 2px #ffffff17,0 2px 5px #4b301422}
-#parcel svg{width:18px;height:18px;stroke:#ffdb93}
-.animate #parcel svg{animation:tapWink 4.5s 1s ease-in-out infinite}
-#parcel:active,.trinket:active{transform:translateY(2px)}
-#parcel:active:before,.trinket:active:before{box-shadow:inset 0 2px 4px #44260840}
-@media(hover:hover){.trinket:hover:before,#parcel:hover:before{transform:translateY(-2px);box-shadow:0 4px 8px #4b30142f}}
-@media(max-width:360px){.secretHint p{gap:2px}.huntCopy #secretTitle{font-size:18px}.secretHint .huntCopy em{font-size:14px}#parcel{font-size:15px;padding:0 12px}}
+.secretHint p{gap:3px}
+.secretHint .trinket,#parcel{position:relative;width:44px;height:44px;flex:none;display:grid;place-items:center;margin:-10px 0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
+.trinket svg{fill:#bd7f22;stroke:#966018;stroke-width:.65;width:20px;height:20px;overflow:visible}
+.trinket:last-child svg{stroke:#245444;fill:none;stroke-width:1.55;stroke-linecap:round}
+.animate .trinket svg{animation:littleSpin 1.5s .55s cubic-bezier(.3,0,.15,1),littleGlint 8s 4s ease-in-out infinite}
+.animate .trinket:last-child svg{animation-delay:.85s,8s;animation-direction:reverse,normal}
+@keyframes littleSpin{0%{transform:rotate(0)}42%{transform:rotate(195deg) scale(1.16)}100%{transform:rotate(360deg)}}
+@keyframes littleGlint{0%,20%,100%{transform:none}10%{transform:rotate(12deg) scale(1.09)}}
+#parcel{margin-inline:-10px;color:#963f30}
+#parcel svg{width:21px;height:21px;stroke:none;fill:currentColor;transform-origin:50% 90%}
+.animate #parcel svg{animation:ribbonTilt 7s ease-in-out infinite}
+@keyframes ribbonTilt{0%,16%,100%{transform:none}5%{transform:rotate(-8deg)}10%{transform:rotate(5deg)}}
+#parcel span{position:absolute;right:44px;bottom:calc(50% + 4px);white-space:nowrap;font:italic 15px/1.2 var(--sans);color:#753b2c;pointer-events:none}
+.animate #parcel span:not(:empty){animation:giftReply 2.65s ease both}
+@keyframes giftReply{0%,100%{opacity:0;transform:translateY(3px)}10%,85%{opacity:1;transform:none}}
+@media(max-width:355px){.secretHint #secretTitle{font-size:17px}}
 #claimNotice:not(:empty)~p{pointer-events:none}
 .shotWord del,.secretHint .shotWord del{position:relative;text-decoration:none;opacity:.7}
 .shotWord del:after{background:currentColor;transform:rotate(-10deg)}
