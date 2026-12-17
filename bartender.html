@@ -98,6 +98,29 @@ article[data-status=Preparing]>button{background:#884529}
 .ranking>div{display:flex;justify-content:space-between;gap:12px;padding:11px 0;overflow-wrap:anywhere;background:linear-gradient(to right,#bd8f4c var(--portion),#ede5d7 var(--portion)) left bottom / 100% 2px no-repeat}
 @media (max-width:1080px){nav{gap:8px}nav button{padding:8px 11px}#connection{font-size:14px}}
 @media (max-width:760px){.counts,.rankings{gap:8px}.counts{grid-template-columns:1fr 1fr}.rankings{grid-template-columns:1fr}.counts>div{padding:10px 16px}.counts dd{font-size:28px}}
+.summaryTitle{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0}
+.summaryTitle h2{margin:0}
+body:has(#nightQuiz:not([hidden])){overflow:hidden}
+#nightQuiz{position:fixed;inset:0;z-index:10;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;border:none;margin:0;background:radial-gradient(ellipse at center,#1e493b,#0c291f 90%);color:#fff8e9;padding:4vh 5vw;text-align:center;overflow:auto}
+#nightQuiz:not([hidden]){display:grid;grid-template-rows:auto minmax(min-content,1fr) auto}
+.nightRow{display:flex;align-items:center;gap:12px;justify-content:center}
+.nightRow button{border-color:#d8c59575;background:none;color:#fff4d7;font-size:clamp(16px,1.25vw,28px)}
+.nightRow button:disabled{opacity:.35}
+#nightNext{background:#efd298;color:#122f24;font-weight:600}
+.nightRow:first-child{padding-bottom:2vh;border-bottom:1px solid #ecd09d55}
+.nightRow:first-child span{margin-right:auto;font:clamp(22px,2.6vw,56px) Georgia,serif;color:#f3d598}
+.nightStage{align-self:center;padding:3vh 0;min-width:0}
+#nightCount{font:500 clamp(15px,2.5vmin,44px) system-ui;letter-spacing:.17em;text-transform:uppercase;color:#f3d598}
+#nightCount:before,#nightCount:after{content:'✦';margin:0 1em}
+#nightTitle{max-width:19em;margin:4vh auto 5vh;text-wrap:balance;font:normal clamp(31px,7.5vmin,130px)/1.1 Georgia,serif}
+#nightAnswer{overflow-wrap:anywhere;max-height:37vh;overflow:auto}
+.nightLabels{font:normal clamp(34px,8.5vmin,150px)/1.15 Georgia,serif;color:#f1ce88;display:flex;gap:1vh 0;flex-wrap:wrap;justify-content:center}
+.nightLabels.many{font-size:clamp(23px,4.6vmin,65px)}
+.nightDetail{font:italic clamp(20px,3.6vmin,60px)/1.4 Georgia,serif;color:#f2e3c8;margin-top:1vh}
+@media(prefers-reduced-motion:no-preference){.nightLabels{animation:nightReveal .4s ease-out}@keyframes nightReveal{from{opacity:0;transform:translateY(12px)}}}
+@media(max-width:570px){.nightRow{gap:6px;flex-wrap:wrap}.nightRow button{padding:7px 10px}}
+
+.nightLabels bdi+bdi:before{content:' · ';white-space:pre;color:#c39d60}
 </style></head><body>
 <header><b>mattmade</b> Bartender <a href="./">Menu</a><button hidden id="logout">Sign out</button></header>
 <section id="login">
@@ -113,8 +136,15 @@ article[data-status=Preparing]>button{background:#884529}
 <span id="connection" role="status">Connecting…</span><button id="refresh">Refresh</button></nav>
 <p role="alert" id="problem"></p>
 <div id="rows"></div></main>
+<div id="nightQuiz" role="dialog" aria-modal="true" hidden aria-labelledby="nightTitle">
+<div class="nightRow"><span>mattmade</span><button id="nightExpand" hidden>Full screen</button><button id="nightExit">Close</button></div>
+<div class="nightStage" aria-live="polite" aria-atomic="true">
+<div id="nightCount"></div><h2 id="nightTitle"></h2><div id="nightAnswer"></div>
+</div>
+<div class="nightRow"><button id="nightPrev">← Back</button><button id="nightNext" autofocus>Reveal answer</button></div>
+</div>
 <dialog id="book" class="book" aria-labelledby="bookTitle">
 <div class="bookTop"><button id="allRecipes">‹ Recipes</button><span id="bookContext"></span><button id="closeBook" autofocus>Close</button></div>
 <div id="bookContent"></div>
 </dialog>
-<script src="./config.js"></script><script src="./supabase.js"></script><script src="./bar.js?v=4"></script></body></html>
+<script src="./config.js"></script><script src="./supabase.js"></script><script src="./bar.js?v=5"></script></body></html>

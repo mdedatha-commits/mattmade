@@ -1,5 +1,5 @@
 (()=>{
- const names={6:'The Discretionary',43:'Hello Tea',103:'Bamboo Grove',25:'Hoji Negroni',61:'Oolonging for You',42:'Gochujang Paloma',77:'Taisho Era',242:'Cigarettes After Sex',long0:'Toki Highball',long1:'Yuzu Highball',long2:'Cherry Highball'};
+ const names={tequila:'Tequila shot',vodka:'Vodka shot',6:'The Discretionary',43:'Hello Tea',103:'Bamboo Grove',25:'Hoji Negroni',61:'Oolonging for You',42:'Gochujang Paloma',77:'Taisho Era',242:'Cigarettes After Sex',long0:'Toki Highball',long1:'Yuzu Highball',long2:'Cherry Highball'};
  const $=id=>document.getElementById(id);
  let invitation=new URLSearchParams(location.hash.slice(1)).get('pair');
  if(location.hash)history.replaceState(null,'',location.pathname);
@@ -126,6 +126,77 @@
    return (Math.floor(parts/12)||'')+fractions[parts%12]+' oz'
   })
  }
+ const quiz=$('nightQuiz'),answer=$('nightAnswer'),next=$('nightNext');
+ let deck=[],position=0,revealed=false,expanded=false;
+ function winners(question,totals){
+  const high=Math.max(...totals.values());
+  const leaders=[...totals].filter(([,n])=>n===high).map(([name])=>name);
+  const tied=leaders.length>1;
+  return [question,leaders,high+' drink'+(high===1?'':'s')+(tied?' each · It’s a tie!':'')];
+ }
+ function startQuiz(guests,drinks,pours){
+  if(!loaded||!orders.length)return;
+  const first=orders[0];
+  deck=[
+   ['What was the first drink ordered?',Object.keys(first.items).map(id=>names[id]||'Other'),'Ticket #'+first.number+' · '+first.guest],
+   ['How many different drinks made it onto a ticket?',[String(drinks.size)],'Different drinks ordered'],
+   ['How many drinks did we order altogether?',[String(pours)],guests.size+' guest'+(guests.size===1?'':'s')+' at the bar'],
+   winners('Which drinks were ordered the most?',drinks),
+   winners('Who ordered the most drinks?',guests)
+  ];
+  position=0;showRound(false);quiz.hidden=false;
+  $('board').inert=true;document.querySelector('header').inert=true;next.focus()
+ }
+ function showRound(show){
+  revealed=show;
+  const [title,values,detail]=deck[position];
+  $('nightCount').textContent='Round '+(position+1)+' / '+deck.length;
+  $('nightTitle').textContent=title;
+  answer.replaceChildren();
+  if(show){
+   const labels=node('div',null,'nightLabels');
+   for(const v of values)labels.append(node('bdi',v));
+   labels.classList.toggle('many',values.join('').length>36);
+   answer.append(labels,node('div',detail,'nightDetail'));
+  }else answer.append(node('div','Call out your guesses','nightDetail'));
+  answer.scrollTop=0;
+  $('nightPrev').disabled=!position&&!show;
+  next.textContent=show?(position===deck.length-1?'Play again':'Next question →'):'Reveal answer';
+ }
+ next.onclick=()=>{
+  if(revealed)position=(position+1)%deck.length;
+  showRound(!revealed)
+ };
+ $('nightPrev').onclick=()=>{
+  if(!revealed&&position)position--;
+  showRound(!revealed)
+ };
+ $('nightExit').onclick=closeQuiz;
+ const expand=$('nightExpand');
+ expand.hidden=!document.fullscreenEnabled;
+ expand.onclick=async()=>{
+  try{
+   if(document.fullscreenElement)await document.exitFullscreen();
+   else{await quiz.requestFullscreen();expanded=true}
+  }catch{expand.hidden=true}
+ };
+ document.addEventListener('fullscreenchange',()=>{
+  expand.textContent=document.fullscreenElement?'Exit full screen':'Full screen';
+  if(!document.fullscreenElement)expanded=false
+ });
+ quiz.onkeydown=e=>{
+  if(e.key==='Escape'){closeQuiz();return}
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key===' '){
+   e.preventDefault();
+   if(!e.repeat)(e.key==='ArrowLeft'?$('nightPrev'):next).click()
+  }
+ };
+ function closeQuiz(){
+  quiz.hidden=true;
+  $('board').inert=false;document.querySelector('header').inert=false;$('startQuiz')?.focus();
+  deck=[];answer.replaceChildren();
+  if(expanded&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+ };
  let summarizing=false;
  function tally(map,name,count){
   map.set(name,(map.get(name)||0)+count)
@@ -155,7 +226,11 @@
    }
   }
   const dashboard=node('section',null,'summary');
-  dashboard.append(node('h2','Event summary'));
+  const title=node('div',null,'summaryTitle'),play=node('button','Play the quiz');
+  play.id='startQuiz';play.disabled=!orders.length;
+  play.onclick=()=>startQuiz(guests,drinks,pours);
+  title.append(node('h2','Event summary'),play);
+  dashboard.append(title);
   const count=(n,label)=>n+' '+label+(n===1?'':'s');
   dashboard.append(node('p',count(pours,'drink')+' ordered · '+count(orders.length,'ticket')+' · '+count(guests.size,'distinct name')));
   const counts=node('dl',null,'counts');
@@ -193,6 +268,10 @@
    a.querySelector('b').textContent=o.guest;
    a.querySelector('time').textContent=new Date(o.submitted).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'});
    for(const [id,count] of Object.entries(o.items)){
+    if(id==='tequila'||id==='vodka'){
+     a.querySelector('section').append(node('bdi',count+' × '+names[id]+' · Game prize'));
+     continue
+    }
     const link=node('button',null,'drinkLink');
     link.setAttribute('aria-haspopup','dialog');
     link.append(node('bdi',count+' × '+names[id]),node('small','Recipe'));
@@ -240,6 +319,7 @@
   finally{reading=false;if(again){again=false;reload()}}
  }
  function clear(){
+  if(!quiz.hidden)closeQuiz();
   resetBook();summarizing=completed=false;
   loaded=false;clearInterval(timer);db.removeAllChannels();
   orders=[];lastRead=null;live=false;$('rows').replaceChildren();
