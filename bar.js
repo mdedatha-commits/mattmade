@@ -16,7 +16,7 @@
  const sending=new Set();
  // Recipes are read through staff RLS and stay in memory until sign-out.
  const book=$('book'),content=$('bookContent');
- const signatures=['6','43','61','103','77','25','242'];
+ const signatures=['6','43','61','103','77','25'];
  const highballs=['long0','long1','long2'];
  let cards={},fetching,session=0,view=0;
  function node(tag,text,cls){
