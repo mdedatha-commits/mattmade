@@ -1410,9 +1410,9 @@ function tall(d){
 
 let onlySaved=false,saved=new Set();
 try{
- for(const key of ['mattmade-guest-hearts-v1','mattmade-christmas-secret-redeemed','mattmade-christmas-secret-redeemed-found'])localStorage.removeItem(key)
+ for(const key of ['mattmade-guest-hearts-v1','mattmade-guest-hearts-v2','mattmade-christmas-secret-redeemed-v2','mattmade-christmas-secret-redeemed-v2-found','mattmade-christmas-secret-redeemed','mattmade-christmas-secret-redeemed-found'])localStorage.removeItem(key)
 }catch{}
-const favKey='mattmade-guest-hearts-v2';
+const favKey='mattmade-guest-hearts-v3';
 try{saved=new Set(JSON.parse(localStorage.getItem(favKey)||'[]').filter(k=>all.some(d=>d.key===k)))}catch{}
 const liked=d=>saved.has(d.key);
 // A translucent amber layer follows the drink inside the 600 × 800 photo.
@@ -2056,7 +2056,8 @@ function installParty({receipt,call,orderPrize}){
  const database=new Promise((resolve,reject)=>{
   // Retire the old store in the background. An older tab may still have it open.
   indexedDB.deleteDatabase('mattmade-'+url);
-  const open=indexedDB.open('mattmade-v2-'+url,1);
+  indexedDB.deleteDatabase('mattmade-v2-'+url);
+  const open=indexedDB.open('mattmade-v3-'+url,1);
   open.onupgradeneeded=()=>open.result.createObjectStore('receipt');
   open.onsuccess=()=>resolve(open.result);
   open.onerror=()=>reject(open.error)
@@ -2620,7 +2621,7 @@ buildMap();renderMenu();
  }
 
  // Keep the ornament redemption separate from game rewards.
- const key='mattmade-christmas-secret-redeemed-v2';
+ const key='mattmade-christmas-secret-redeemed-v3';
  const corrected='<span class="shotWord"><del>drink</del> <ins>shot</ins></span>';
  let found=false;
  try{found=!!localStorage.getItem(key+'-found')}catch{}
