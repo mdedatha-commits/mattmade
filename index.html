@@ -1311,6 +1311,18 @@ html{scroll-padding-bottom:var(--ticket-space,0px)}
  #ticketDock button{justify-content:space-between;gap:8px;padding-inline:16px;font-size:14px}
  #ticketDock button em{font:italic 16px/1.25 var(--title)}
 }
+/* Give drink details breathing room without resizing other dialogs. */
+#sheet.detail[open]{
+ max-width:min(88vw,840px);
+ max-height:86vh;
+ max-height:min(86dvh,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px))
+}
+@media(max-width:430px){
+ #sheet.detail .orderBar{padding-inline:12px;gap:10px}
+ #sheet.detail .traverse{gap:5px;font-size:13px}
+ #sheet.detail .sendOrder{padding-inline:8px;gap:6px;font-size:15px}
+ #sheet.detail .detailLinks button{margin-block:-12px}
+}
 </style>
 </head>
 <body>
