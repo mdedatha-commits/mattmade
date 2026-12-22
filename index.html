@@ -1279,7 +1279,14 @@ html.locked{overflow:hidden;overscroll-behavior:none}
  .tipNote{padding-top:10px;margin-bottom:12px}
 }
 </style>
-<link rel="stylesheet" href="./order.css?v=2"><link rel="manifest" href="./menu.webmanifest"><link rel="apple-touch-icon" href="./mattmade-192.png"><script src="./config.js"></script><link rel="stylesheet" href="./night.css?v=8"></head>
+<link rel="stylesheet" href="./order.css?v=2"><link rel="manifest" href="./menu.webmanifest"><link rel="apple-touch-icon" href="./mattmade-192.png"><script src="./config.js"></script><link rel="stylesheet" href="./night.css?v=8"><style>
+.stockNote:not(:empty){display:block;margin-top:6px;color:#8a3423;font:600 15px/1.35 var(--sans);overflow-wrap:anywhere;white-space:normal}
+.secret .stockNote:not(:empty){color:#ffdd99}
+#graph .soldPin .name{text-decoration:line-through;opacity:.65}
+#graph .soldPin .gold{background:#998f7e}
+#sheet .sendOrder:disabled,#sheet .prize:disabled,#sheet .claimActions button:disabled{opacity:.55;cursor:default}
+#sheet .prize{overflow-wrap:anywhere;white-space:normal}
+</style></head>
 <body>
 <div id="stationery" aria-hidden="true"></div>
 <header><div class="wrap">
@@ -1428,7 +1435,79 @@ const amberShade='<img aria-hidden="true" alt="" style="pointer-events:none;mix-
   </g></svg>`)+'">';
 const picture=d=>d.i>=drinks.length?tall(d):'<span class="frame photo'+d.i+'" style="--disc:'+ [67.7,64,64,67.5,68.5,64][d.i]+'%;--focus:'+ [65,61,60,64,65,61][d.i] + '%"><img alt="" src="'+photos[d.key]+'">'+(d.key===6?amberShade:'')+'</span>';
 const tones=d=>'<span class="tones">'+d.a+'<i></i>'+d.b+'</span>';
-const notes=d=>'<span class="notes">'+d.notes.replaceAll(' · ','&nbsp;· ')+'</span>';
+let availability={},stockRequest;
+const stockFor=id=>availability[id]||{sold_out:false,note:''};
+const available=d=>!stockFor(d.key).sold_out;
+const stockLine=id=>'<span class="stockNote" data-stock="'+id+'" role="status"></span>';
+const noFoam=()=>/\b(no|without|out of)\s+(cheese\s+)?foam\b/i.test(stockFor('43').note);
+function paintStock(){
+ for(const el of document.querySelectorAll('[data-stock]')){
+  const id=el.dataset.stock,{sold_out,note}=stockFor(id);
+  const text=[sold_out?'Sold out':'',note].filter(Boolean).join(' · ');
+  if(el.textContent!==text)el.textContent=text;
+  if(id==='43'){
+   const plain=noFoam();
+   const notes=el.previousElementSibling;
+
+   if(notes?.classList.contains('notes')){
+    const tea=all.find(d=>d.key===43);
+    notes.textContent=(plain?tea.notes.replace(' · Cheese foam',''):tea.notes).replaceAll(' · ','\u00a0· ');
+    const box=notes.closest('.bottle,.inner');
+    const tag=box?.querySelector('.tags span:last-child');
+    if(tag)tag.hidden=plain;
+    const story=box?.querySelector('.story'),reason=box?.querySelector('.reason');
+    if(story)story.textContent=plain?'A tea shop inspired this jasmine and elderflower cocktail.':tea.story;
+    const flavour=box?.closest('.matchesStock')?box.querySelectorAll('.reason')[1]:box?.closest('.detail')?reason:null;
+    if(flavour)flavour.textContent=plain?'Light and fragrant, with jasmine tea and elderflower.':reasons[tea.i];
+   }
+  }
+ }
+ for(const d of drinks){
+  const pin=$('pin'+d.i);
+  if(!pin)continue;
+  if(d.key===43)pin.title=noFoam()?'Floral':'Floral · Creamy';
+  pin.classList.toggle('soldPin',!available(d));
+  pin.setAttribute('aria-label',[d.name,!available(d)?'Sold out':'',stockFor(d.key).note].filter(Boolean).join(' · '));
+ }
+ const send=sheet.querySelector('.sendOrder');
+ if(send){
+  send.disabled=!available(all[current]);
+  send.innerHTML=send.disabled?'Sold out':'Send order '+icon('next')
+ }
+ const form=$('orderForm');
+ if(form&&!form.dataset.sending){
+  const currentStock=stockFor(form.dataset.item);
+  $('confirmOrder').disabled=currentStock.sold_out;
+  $('confirmOrder').innerHTML=currentStock.sold_out?'Sold out':'Confirm order '+icon('next')
+ }
+ for(const id of ['vodka','tequila']){
+  const btn=$(id);
+  if(!btn)continue;
+  const {sold_out,note}=stockFor(id);
+  btn.disabled=sold_out;
+  btn.textContent=[id==='vodka'?'Vodka':'Tequila',sold_out?'Sold out':'',note].filter(Boolean).join(' · ')
+ }
+ const pair=sheet.querySelector('.prizePair');
+ if(pair)pair.previousElementSibling.textContent=stockFor('tequila').sold_out&&stockFor('vodka').sold_out?'Both shots are sold out. Your prize is saved.':'One shot earned. Choose one.';
+ const claim=$('redeemShot')||$('confirmClaim');
+ if(claim)claim.disabled=stockFor('secret').sold_out
+}
+function refreshStock(){
+ if(stockRequest)return stockRequest;
+ const {url,key}=window.eventConfig||{};
+ if(!url)return;
+ stockRequest=fetch(url+'/rest/v1/rpc/menu_availability',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(7000)})
+ .then(r=>r.ok?r.json():null).then(data=>{
+  if(!data?.['43']||JSON.stringify(data)===JSON.stringify(availability))return;
+  const previousFoam=noFoam();availability=data;
+  if(previousFoam!==noFoam()&&$('flavour').value==='Creamy')renderMenu();
+  if(sheet.open&&sheet.classList.contains('matchesStock'))results();
+  paintStock()
+ }).catch(()=>{}).finally(()=>stockRequest=null);
+ return stockRequest
+}
+
+const notes=d=>'<span class="notes">'+d.notes.replaceAll(' · ','&nbsp;· ')+'</span>'+stockLine(d.key);
 function heart(d){
  return '<button class="heart" aria-label="'+(liked(d)?"Unsave ":"Save ")+d.name+'" data-save="'+d.i+'" aria-pressed="'+liked(d)+'" onclick="favourite('+d.i+')">'+icon('heart')+'</button>'
 }
@@ -1465,7 +1544,7 @@ function renderMenu(){
    }
   })
  }
- visibleDrinks=all.filter(d=>(!$('flavour').value||[d.a,d.b].includes($('flavour').value))&&(!onlySaved||liked(d))&&(!prefs[0]||spirit(d)===terms[0][prefs[0]])&&(!prefs[1]||d.score[0]===prefs[1]));
+ visibleDrinks=all.filter(d=>(!$('flavour').value||(d.key===43&&noFoam()?[d.a]:[d.a,d.b]).includes($('flavour').value))&&(!onlySaved||liked(d))&&(!prefs[0]||spirit(d)===terms[0][prefs[0]])&&(!prefs[1]||d.score[0]===prefs[1]));
 
  const list=visibleDrinks.filter(d=>d.i<drinks.length).sort((a,b)=>terms[0].indexOf(spirit(a))-terms[0].indexOf(spirit(b))||a.score[0]-b.score[0]);
  const longs=visibleDrinks.filter(d=>d.i>=drinks.length);
@@ -1480,7 +1559,7 @@ function renderMenu(){
  $('restore').hidden=!filtered||visibleDrinks.length<5;
  $('listTitle').textContent=onlySaved?'Saved drinks':filtered?'Your selection':'Signatures';
  $('narrow').textContent=($('tastes').hidden?'Filter':'Hide filters')+(filterCount()?' · '+filterCount():'');
- watchDrinks();
+ paintStock();watchDrinks();
  updateMotion()
 }
 function resetMenu(){prefs.fill(0);$('flavour').value='';onlySaved=false;renderMenu()}
@@ -1662,7 +1741,7 @@ function detail(i,fromQuiz=false,source=null,dir=0){
   <div class="orderBar">
    <button class="mainAction sendOrder" type="button" onclick="previewOrder()">Send order ${icon('next')}</button>${nav}
   </div>`,'detail');
- window.offerRating?.(d.key);
+ paintStock();window.offerRating?.(d.key);
  if(dir)revealPanel(sheet,dir*42)
 }
 
@@ -1738,6 +1817,7 @@ function installParty({receipt,call,orderPrize}){
   return body+'</div>'
  }
  function prizeButtons(){
+  paintStock();
   for(const id of Object.keys(prizes))on(id,()=>orderPrize({key:id,name:prizes[id],prize:true}))
  }
  const labels=['Orange','Cherry','Mint','Ice'];
@@ -2097,7 +2177,7 @@ function installParty({receipt,call,orderPrize}){
    const r=await fetch(url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal});
    if(!r.ok){
     const problem=await r.json().catch(()=>({}));
-    throw Error(['Open ticket','Prize unavailable','Device name mismatch','Choose one drink'].includes(problem.message)?problem.message:'Order unavailable')
+    throw Error(['Open ticket','Prize unavailable','Device name mismatch','Choose one drink','Sold out','Menu changed'].includes(problem.message)?problem.message:'Order unavailable')
    }
    return await r.json()
   }finally{clearTimeout(timeout)}
@@ -2364,7 +2444,7 @@ function installParty({receipt,call,orderPrize}){
   sheet.querySelector('strong').textContent=active.number;
   $('orderState').textContent=active.status+(failed?' · Reconnecting…':'');
   $('orderGuest').textContent=active.guest;
-  $('orderItems').textContent=summary(active.items);
+  $('orderItems').textContent=[summary(active.items),active.menu_note].filter(Boolean).join('\n');
   if(active.status==='Cancelled'){
    sheet.querySelector('.ongoingNote').textContent='The bartender cancelled this ticket. You can order again.';
    sheet.querySelector('.tipNote').remove();
@@ -2416,7 +2496,7 @@ function installParty({receipt,call,orderPrize}){
     if(joined.error)throw Error('Device name mismatch');
     stored.device=key.device
    }
-   const result=stored.drinks&&manual&&!legacy?await call('submit_event_order',stored):await call('event_receipt',{token});
+   const result=stored.drinks&&manual&&!legacy?await call('submit_menu_order',{confirmed_note:'',...stored}):await call('event_receipt',{token});
    if(legacy&&result===null){
     await receiptForTicket(old=>old?.token===token?null:old);
     active=null;failed=false;
@@ -2440,8 +2520,12 @@ function installParty({receipt,call,orderPrize}){
     enableAlerts(active,false)
    }
   }catch(error){
-   if(['Open ticket','Prize unavailable','Device name mismatch','Choose one drink'].includes(error.message)){
+   if(['Open ticket','Prize unavailable','Device name mismatch','Choose one drink','Sold out','Menu changed'].includes(error.message)){
     refusal=error.message==='Prize unavailable'?'That reward is no longer available.':error.message==='Open ticket'?'You have an ongoing ticket. Please wait for it to be served.':'Refresh the menu to check your name and order.';
+    if(['Sold out','Menu changed'].includes(error.message)){
+     refreshStock();
+     refusal=error.message==='Sold out'?'This item just sold out. Please choose another.':'The bartender updated this item. Review the new note before ordering again.'
+    }
     const rejected=active?.token;
     await receiptForTicket(old=>old?.token===rejected?null:old);
     active=null;failed=false
@@ -2471,31 +2555,34 @@ function installParty({receipt,call,orderPrize}){
   if(!configured)return notice('Online ordering hasn’t been connected yet. Please order with the bartender.');
   if(active&&!closedTicket(active))return showTicket(true);
   const drink=reward||all[current],offset=sheet.scrollTop;
+  if(!available(drink))return notice('This item is sold out.');
   popup(`<div class="inner"><p class="overline">Review your order</p>
-   <h2 id="sheetTitle">${drink.name}</h2>${reward?'<span class="notes">Bar game · One-time prize</span>':notes(drink)}
+   <h2 id="sheetTitle">${drink.name}</h2>${reward?'<span class="notes">Bar game · One-time prize</span>'+stockLine(drink.key):notes(drink)}
    <form id="orderForm">
    ${party.nameField('guestName')}
    <p class="reason">${bonus?'This prize is separate from your regular drink.':'One regular drink at a time. Bonus shots are separate.'}</p>
    ${appleMobile&&!window.navigator.standalone&&!matchMedia('(display-mode: standalone)').matches?'<p class="iosNotice">For lock screen alerts on iPhone or iPad, use Share → Add to Home Screen and order from there.</p>':''}
    <button id="confirmOrder" class="mainAction">Confirm order ${icon('next')}</button>
    <button type="button" id="backToDrink" class="smallLink">${icon('prev')} ${reward?'Back to game':'Back to drink'}</button></form></div>`,'ticket reviewOrder');
+  $('orderForm').dataset.item=drink.key;paintStock();refreshStock();
   party.fill('guestName');
   const drinks={[drink.key]:1};
   $('backToDrink').onclick=()=>{if(reward){$('openBoard').click();return}detail(drink.i,fromMatch,null,-1);sheet.scrollTop=offset};
   $('orderForm').onsubmit=async e=>{
    e.preventDefault();
    const form=e.currentTarget;
-   if(form.dataset.sending)return;
+   if(form.dataset.sending||!available(drink))return;
+   const confirmed_note=stockFor(drink.key).note;
    form.dataset.sending='1';
    Array.from(form.elements).forEach(el=>el.disabled=true);
    const who=await party.join($('guestName'));
    if(!form.isConnected)return;
    if(!who){
-    delete form.dataset.sending;Array.from(form.elements).forEach(el=>el.disabled=false);return
+    delete form.dataset.sending;Array.from(form.elements).forEach(el=>el.disabled=false);paintStock();return
    }
    while(busy)await new Promise(r=>setTimeout(r,100));
    const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
-   await sync({token,nickname:who.name,device:who.device,drinks},true)
+   await sync({token,nickname:who.name,device:who.device,drinks,confirmed_note},true)
   }
  };
  view.onclick=()=>showTicket();
@@ -2639,14 +2726,14 @@ function showQuestion(q){
 function recommendations(a){
  const score=d=>a.reduce((n,v,k)=>v===-1?n:n+questions[k][1][v][2][d.i]*[2.4,1.15,7,6][k],0);
  const rank=d=>score(d)+(a[2]>=0&&d.score[0]===a[2]+1?8:0)+(a[3]>=0&&spirit(d)===terms[0][a[3]+1]?40:0);
- return all.slice().sort((x,y)=>rank(y)-rank(x))
+ return all.filter(available).sort((x,y)=>rank(y)-rank(x))
 }
 function answer(q,j){
  answers[q]=j;
  if(q<questions.length-1)return showQuestion(q+1);
  ranked=recommendations(answers);
  if(answers.every(a=>a<0)){
-  const n=Math.floor(Math.random()*all.length);ranked=all.slice(n).concat(all.slice(0,n))
+  const n=Math.floor(Math.random()*ranked.length);ranked=ranked.slice(n).concat(ranked.slice(0,n))
  }
  results()
 }
@@ -2659,13 +2746,19 @@ const reasons=[
  'Bright yuzu lifts the toasted tea and smooth white cacao.',
 ];
 function results(){
+ ranked=ranked.filter(available);
+ if(!ranked.length)ranked=recommendations(answers);
  let [d,other]=ranked;
- popup(picture(d)+heart(d)+'<div class="inner"><p class="overline">'+(answers.every(x=>x<0)?'A surprise for you':'Your closest match')+'</p><h2 id="sheetTitle">'+d.name+'</h2>'+notes(d)+'<p class="reason">'+labels[d.score[6]]+' alcohol taste · Sweetness '+sweet(d)+'</p><p class="reason">'+(d.reason||reasons[d.i])+'</p><div class="barRow"><button class="smallLink" onclick="showQuestion(3)">'+icon('prev')+'Edit answers</button><button class="mainAction" onclick="detail('+d.i+',true)">View drink '+icon('next')+'</button></div><button class="runner" onclick="detail('+other.i+',true)">'+picture(other)+'<span><small>You might also like</small><span class="serif">'+other.name+'</span></span>'+icon('next')+'</button><div class="barRow"><button class="smallLink" onclick="startQuiz()">'+icon('undo')+'Start again</button><button class="smallLink" onclick="locate('+d.i+')">'+(d.i<drinks.length?icon('map')+'See on map':'See highballs')+'</button></div></div>')
+ if(!d)return popup('<div class="inner"><h2 id="sheetTitle">Sold out for now</h2><p>Check back with the bartender.</p></div>','matchesStock');
+ popup(picture(d)+heart(d)+'<div class="inner"><p class="overline">'+(answers.every(x=>x<0)?'A surprise for you':'Your closest match')+'</p><h2 id="sheetTitle">'+d.name+'</h2>'+notes(d)+'<p class="reason">'+labels[d.score[6]]+' alcohol taste · Sweetness '+sweet(d)+'</p><p class="reason">'+(d.reason||reasons[d.i])+'</p><div class="barRow"><button class="smallLink" onclick="showQuestion(3)">'+icon('prev')+'Edit answers</button><button class="mainAction" onclick="detail('+d.i+',true)">View drink '+icon('next')+'</button></div>'+(other?'<button class="runner" onclick="detail('+other.i+',true)">'+picture(other)+'<span><small>You might also like</small><span class="serif">'+other.name+'</span>'+stockLine(other.key)+'</span>'+icon('next')+'</button>':'')+'<div class="barRow"><button class="smallLink" onclick="startQuiz()">'+icon('undo')+'Start again</button><button class="smallLink" onclick="locate('+d.i+')">'+(d.i<drinks.length?icon('map')+'See on map':'See highballs')+'</button></div></div>','matchesStock');paintStock()
 }
 
 
 
-buildMap();renderMenu();
+buildMap();renderMenu();refreshStock();
+setInterval(()=>{if(!document.hidden)refreshStock()},8000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshStock()});
+addEventListener('online',refreshStock);
 {
  const bell=$('bell'),chime=$('chime'),sound=$('sound');
  let enabled=true;
@@ -2758,8 +2851,8 @@ buildMap();renderMenu();
     <p class="hush">${content[0]}</p>
     <h2 id="sheetTitle">${content[1]}</h2>
     <p class="redeem">${content[2]}</p>
-    <div class="claimActions">${actions}</div>
-   </div>`,'ticket secret');
+    ${stockLine('secret')}<div class="claimActions">${actions}</div>
+   </div>`,'ticket secret');paintStock();refreshStock();
   if(stage==='ready')$('redeemShot').onclick=()=>{
    const current=status();
    showSecret(current==='ready'?'confirm':current)
@@ -2770,7 +2863,7 @@ buildMap();renderMenu();
     const button=event.currentTarget;
     button.disabled=true;
     function claim(){
-     if(!button.isConnected)return;
+     if(!button.isConnected||stockFor('secret').sold_out)return;
      if(status()==='ready')localStorage.setItem(key,'used');
      showSecret()
     }

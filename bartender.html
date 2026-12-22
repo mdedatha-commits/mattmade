@@ -128,6 +128,16 @@ body:has(#nightQuiz:not([hidden])){overflow:hidden}
 .guestNote{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 18px;border-top:1px solid #deceb7;padding:14px 0;overflow-wrap:anywhere}
 .guestNote p{width:100%;white-space:pre-wrap;color:#273f35}
 article[data-status]>button.cancelTicket{min-width:78px;padding:10px 12px;color:#8a3927;background:transparent;border-color:#c4a395}
+#bookContent:has(.stockRow)>h3{margin:22px 0 10px}
+.stockRow>button:not(:disabled){background:#153d31;color:white}
+.stockRow{display:grid;align-items:center;grid-template-columns:1fr 145px 1.35fr auto 72px;gap:10px;border-top:1px solid #dfd2be;padding:10px 0}
+.stockRow label{font:19px Georgia,serif}
+.stockRow select,.stockRow input{min-width:0;width:100%;font:16px system-ui;min-height:46px;border:1px solid #bfaf93;border-radius:5px;background:#fff;color:inherit;padding:6px}
+.stockRow.out select{color:#81291e;background:#f9e5db}
+.stockRow .foamShortcut{display:block;background:none;color:#843922;border:none;text-decoration:underline;font:15px system-ui;padding:2px 0;min-height:35px}
+.stockRow small{color:#7c4426}
+@media(max-width:710px){.stockRow{grid-template-columns:1fr auto}.stockRow label,.stockRow input{grid-column:1/-1}.stockRow select{grid-area:3/1}.stockRow small{grid-column:1/-1}}
+.ticketNote{display:block;color:#863b21;font-weight:600;overflow-wrap:anywhere}
 </style></head><body>
 <header><b>mattmade</b> Bartender <a href="./">Menu</a><button hidden id="logout">Sign out</button></header>
 <section id="login">
@@ -139,6 +149,7 @@ article[data-status]>button.cancelTicket{min-width:78px;padding:10px 12px;color:
 <main hidden id="board">
 <nav><button id="queue" aria-pressed="true">Queue</button><button id="done" aria-pressed="false">Completed</button>
 <button id="summary" aria-pressed="false">Summary</button>
+<button id="availability" aria-haspopup="dialog">Availability</button>
 <button id="recipes" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21"/></svg>Recipes</button>
 <span id="connection" role="status">Connecting…</span><button id="refresh">Refresh</button></nav>
 <p role="alert" id="problem"></p>
@@ -154,4 +165,4 @@ article[data-status]>button.cancelTicket{min-width:78px;padding:10px 12px;color:
 <div class="bookTop"><button id="allRecipes">‹ Recipes</button><span id="bookContext"></span><button id="closeBook" autofocus>Close</button></div>
 <div id="bookContent"></div>
 </dialog>
-<script src="./config.js"></script><script src="./supabase.js"></script><script src="./bar.js?v=11"></script></body></html>
+<script src="./config.js"></script><script src="./supabase.js"></script><script src="./bar.js?v=12"></script></body></html>

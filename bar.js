@@ -110,6 +110,60 @@
   story.append(node('h3','The story'),node('p',card.story));
   content.append(story,node('p',card.credit,'source'))
  }
+ $('availability').onclick=async()=>{
+  if(!loaded)return;
+  const page=++view;
+  openBook('Availability','Live menu',false);
+  const info=node('p','Loading…');
+  content.append(info);
+  try{
+   const {data,error}=await db.rpc('menu_availability').abortSignal(AbortSignal.timeout(9000));
+   if(page!==view)return;
+   if(error)throw error;
+   info.textContent='Save each change to update the guest menu. Notes appear on new tickets. Existing orders stay as placed.';
+   for(const [title,ids] of [['Cocktails',signatures],['Highballs',highballs],['Game shots',['tequila','vodka']],['Secret shot',['secret']]]){
+    content.append(node('h3',title));
+    for(const id of ids){
+     let item=data[id];
+     const name=names[id]||'Secret shot';
+     const row=node('form',null,'stockRow');
+     const label=node('label',name),state=node('select'),input=node('input'),save=node('button','Save'),msg=node('small');
+     state.append(new Option('Available','in'),new Option('Sold out','out'));
+     state.setAttribute('aria-label',name+' availability');
+     input.type='text';input.maxLength=80;input.placeholder=id==='43'?'No cheese foam':'Optional guest note';
+     input.setAttribute('aria-label',name+' guest note');
+     msg.setAttribute('role','status');
+     const dirty=()=>state.value!==(item.sold_out?'out':'in')||input.value.trim()!==item.note;
+     function update(){
+      row.classList.toggle('out',state.value==='out');
+      save.disabled=!dirty();msg.textContent=dirty()?'Unsaved':''
+     }
+     state.value=item.sold_out?'out':'in';input.value=item.note;
+     input.oninput=state.onchange=update;
+     label.htmlFor=input.id='note-'+id;
+     if(id==='43'){
+      const foam=node('button','No cheese foam','foamShortcut');foam.type='button';
+      foam.onclick=()=>{state.value='in';input.value='No cheese foam';update()};
+      label.append(foam)
+     }
+     row.append(label,state,input,save,msg);
+     row.onsubmit=async e=>{
+      e.preventDefault();if(save.disabled)return;
+      const args={item:id,unavailable:state.value==='out',message:input.value.trim(),expected:item.revision};
+      for(const el of row.elements)el.disabled=true;
+      msg.textContent='Saving…';
+      try{
+       const res=await db.rpc('set_menu_availability',args).abortSignal(AbortSignal.timeout(9000));
+       if(res.error)throw res.error;
+       item=res.data;input.value=item.note;msg.textContent='Saved';
+      }catch{msg.textContent='Reopen to check';}
+      finally{for(const el of row.elements)el.disabled=false;save.disabled=!dirty()}
+     };
+     update();content.append(row)
+    }
+   }
+  }catch{info.textContent='Could not load availability. Close and reopen to retry.'}
+ };
  $('recipes').onclick=showContents;
  $('allRecipes').onclick=showContents;
  $('closeBook').onclick=()=>book.close();
@@ -383,6 +437,7 @@
     link.onclick=()=>showRecipe(id,o.number);
     a.querySelector('section').append(link)
    }
+   if(o.menu_note)a.querySelector('section').append(node('small',o.menu_note,'ticketNote'));
    a.querySelector('span').textContent=o.status;
    if(!completed){
     const button=document.createElement('button');
@@ -422,7 +477,7 @@
   if(reading){again=true;return}
   reading=true;
   try{
-   const {data,error,status}=await db.from('event_orders').select('number,guest,items,submitted,status').order('number').abortSignal(AbortSignal.timeout(10000));
+   const {data,error,status}=await db.from('event_orders').select('number,guest,items,submitted,status,menu_note').order('number').abortSignal(AbortSignal.timeout(10000));
    if(status===401||status===403)return logout();
    if(error)throw error;
    if(!loaded)return;
