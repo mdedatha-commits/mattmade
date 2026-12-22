@@ -1226,19 +1226,22 @@ html.locked{overflow:hidden;overscroll-behavior:none}
  .crossTitle+.feel{margin-top:14px}
 }
 
-/* A guest keeps one ticket within reach while browsing. */
+/* The drink and game prize have separate tickets. */
 #ticketDock{
  position:sticky;top:0;z-index:8;background:#15372c;box-shadow:0 2px 8px #2e201b1f
 }
-#viewTicket{
+#ticketDock button[hidden]{display:none}
+#ticketDock button.ready{background:#78392a}
+#ticketDock button+button{border-top:1px solid #ffffff40}
+#ticketDock button{
  display:flex;gap:clamp(10px,4vw,28px);align-items:center;justify-content:center;
  width:100%;min-height:44px;padding:10px 14px;
  font:clamp(14px,4vw,17px)/1.25 var(--sans);color:#fff5df;white-space:nowrap
 }
-#viewTicket span{display:flex;align-items:center;gap:6px;color:#f1d192}
-#viewTicket em{overflow:hidden;text-overflow:ellipsis}
-#viewTicket svg{width:15px;height:15px}
-#viewTicket:focus-visible{outline-offset:-4px;outline-color:#f1d192}
+#ticketDock button span{display:flex;align-items:center;gap:6px;color:#f1d192}
+#ticketDock button em{overflow:hidden;text-overflow:ellipsis}
+#ticketDock button svg{width:15px;height:15px}
+#ticketDock button:focus-visible{outline-offset:-4px;outline-color:#f1d192}
 #sheet.pickup[open]{width:min(92vw,390px);background:#f7efe1;text-align:center}
 #sheet.pickup .inner{padding:0}
 #sheet.pickup>.close{
@@ -1314,7 +1317,7 @@ html.locked{overflow:hidden;overscroll-behavior:none}
  <nav aria-label="Main"><button id="mapTab" class="tab" onclick="jump('top')" aria-current="page">Cocktail map</button><button id="menuTab" class="tab" onclick="jump('signatures')">Cocktails</button><button class="tab" id="highTab" onclick="jump('highs')">Highballs</button></nav>
  <div class="headerActions"><button type="button" id="musicToggle" aria-label="Play background music"></button><button id="savedOnly" class="fave" onclick="toggleSaved()" aria-label="Show saved drinks"></button></div>
 </div></header>
-<div id="ticketDock" hidden><button type="button" id="viewTicket" aria-haspopup="dialog"></button></div>
+<div id="ticketDock" hidden><button type="button" id="viewTicket" aria-haspopup="dialog" hidden></button><button id="viewPrize" aria-haspopup="dialog" hidden></button></div>
 <main class="wrap" id="menuPage">
 <aside class="secretHint">
  <div id="claimNotice" role="status" aria-atomic="true"></div>
@@ -1616,6 +1619,7 @@ function popup(html,mode=''){
  cancelTravel();
  const opening=!sheet.open;
  if(opening){returnY=scrollY;originButton=document.activeElement}
+ delete sheet.dataset.slot;
  sheet.className=mode;
  sheet.innerHTML='<button class="close circle" aria-label="Close" onclick="sheet.close()">'+icon('close')+'</button>'+html;
  if(opening){
@@ -2051,15 +2055,27 @@ function installParty({receipt,call,orderPrize}){
 (()=>{
  const {url,key}=window.eventConfig||{};
  const configured=/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)&&key?.startsWith('sb_publishable_');
- const dock=$('ticketDock'),view=$('viewTicket');
- let active=null,busy=false,failed=false;
+ const dock=$('ticketDock');
  const database=new Promise((resolve,reject)=>{
   // Retire the old store in the background. An older tab may still have it open.
   indexedDB.deleteDatabase('mattmade-'+url);
   indexedDB.deleteDatabase('mattmade-v2-'+url);
   const open=indexedDB.open('mattmade-v3-'+url,1);
   open.onupgradeneeded=()=>open.result.createObjectStore('receipt');
-  open.onsuccess=()=>resolve(open.result);
+  open.onsuccess=()=>{
+   const db=open.result;
+   const tx=db.transaction('receipt','readwrite'),store=tx.objectStore('receipt');
+   const old=store.get('current'),history=store.get('served-drinks'),prize=store.get('prize');
+   prize.onsuccess=()=>{
+    const saved=old.result;
+    const items=saved?.drinks||history.result?.find(t=>t.token===saved?.token)?.items;
+    if(!prize.result&&saved&&items&&(items.tequila||items.vodka)){
+     store.put(saved,'prize');store.delete('current')
+    }
+   };
+   tx.oncomplete=()=>resolve(db);
+   tx.onabort=()=>reject(tx.error)
+  };
   open.onerror=()=>reject(open.error)
  });
  async function receipt(change,slot='current'){
@@ -2216,7 +2232,16 @@ function installParty({receipt,call,orderPrize}){
  const canPush='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
  const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const pushKey='BOGb8eYO4qc39kD5FKUniJQeHc5OxhuCC49N3OBNNGo2aSb7b-TxkFwOxDrhICK2DWu0T-N1tQhnpVtWx55XJoI';
- let registration,subscribing=false;
+ let registration;
+ if(canPush&&configured){
+  registration=navigator.serviceWorker.register('./ready-worker.js',{scope:'./'})
+   .then(()=>navigator.serviceWorker.ready).catch(()=>null)
+ }
+ function manageTicket(slot,view){
+ const bonus=slot==='prize';
+ const receiptForTicket=change=>receipt(change,slot);
+ let active=null,busy=false,failed=false,subscribing=false;
+ const ownsSheet=()=>sheet.open&&sheet.dataset.slot===slot;
  async function enableAlerts(ticket,manual){
   if(!canPush||subscribing||ticket.alerts||!['Pending','Preparing'].includes(ticket.status))return;
   if(!manual&&Notification.permission!=='granted')return;
@@ -2226,14 +2251,14 @@ function installParty({receipt,call,orderPrize}){
   try{
    if(manual&&Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return;
    if(!current())return;
-   if($('enablePush'))$('enablePush').disabled=true;
+   if(ownsSheet()&&$('enablePush'))$('enablePush').disabled=true;
    const reg=await registration;
    if(!reg)throw Error('Service worker unavailable');
    const bytes=Uint8Array.from(atob(pushKey.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
    const device=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
    if(!current())return;
    if(!await call('watch_pickup',{token:ticket.token,device:device.toJSON()}))throw Error('Alert unavailable');
-   await receipt(old=>old?.token===ticket.token?{...old,alerts:true}:old);
+   await receiptForTicket(old=>old?.token===ticket.token?{...old,alerts:true}:old);
    if(current())active.alerts=true
   }catch{
    error='Phone alert unavailable. Keep this menu open for your pickup alert.'
@@ -2244,7 +2269,7 @@ function installParty({receipt,call,orderPrize}){
  }
  function alertControls(error=''){
   const area=$('alertControls');
-  if(!area||!active)return;
+  if(!area||!active||!ownsSheet())return;
   area.replaceChildren();
   if(!['Pending','Preparing'].includes(active.status))return;
   const text=document.createElement('p');
@@ -2266,14 +2291,14 @@ function installParty({receipt,call,orderPrize}){
   if(ticket.seen)return;
   ticket.seen=true;
   let first=false;
-  await receipt(old=>{
+  await receiptForTicket(old=>{
    if(old?.token!==ticket.token||old.seen)return old;
    first=true;return {...old,seen:true}
   }).catch(()=>{first=true});
   if(!first||active?.token!==ticket.token||active.status!=='Ready')return;
   if(sheet.open&&sheet.classList.contains('pourGame')){
    const ready=document.createElement('div');
-   ready.className='readyFlag';ready.setAttribute('role','status');
+   ready.dataset.slot=slot;ready.className='readyFlag';ready.setAttribute('role','status');
    ready.textContent='Ticket #'+ticket.number+' is ready for pickup!';
    sheet.prepend(ready)
   }else showTicket();
@@ -2287,21 +2312,23 @@ function installParty({receipt,call,orderPrize}){
   }
  }
  if(canPush&&configured){
-  registration=navigator.serviceWorker.register('./ready-worker.js',{scope:'./'})
-   .then(()=>navigator.serviceWorker.ready).catch(()=>null);
   navigator.serviceWorker.addEventListener('message',e=>{
    if(e.data?.type==='pickup')sync()
   })
  }
+ function closedTicket(ticket){
+  return ticket?.status==='Served'||ticket?.status==='Cancelled'
+ }
  function refreshDock(){
   const ready=active?.status==='Ready';
-  dock.classList.toggle('ready',ready);
-  document.title=ready?'Ready · Ticket #'+active.number+' · mattmade':originalTitle;
+  view.classList.toggle('ready',ready);
+  document.title=dock.querySelector('.ready')?'Ready for pickup · mattmade':originalTitle;
   const height=dock.offsetHeight;
-  dock.hidden=!active;
+  view.hidden=!active;
+  dock.hidden=!dock.querySelector('button:not([hidden])');
   view.innerHTML=active?'<span></span><em></em><span>View '+icon('open')+'</span>':'';
   if(active){
-   view.firstChild.textContent=active.number?'Ticket '+active.number:'Your order';
+   view.firstChild.textContent=active.number?(bonus?'Prize #':'Ticket ')+active.number:(bonus?'Your prize':'Your order');
    view.children[1].textContent=ready?'Ready for pickup':busy&&!active.number?'Checking…':failed?'Check connection':active.status||'Retry'
   }
   if(sheet.open&&returnY>0){
@@ -2324,7 +2351,7 @@ function installParty({receipt,call,orderPrize}){
    return
   }
   popup(`<div class="inner"><div class="stub">
-   <h2 id="sheetTitle">Pickup ticket <strong></strong></h2>
+   <h2 id="sheetTitle">${bonus?'Prize ticket':'Pickup ticket'} <strong></strong></h2>
    <p id="orderState"></p><p id="orderGuest"></p><p id="orderItems" style="white-space:pre-line"></p></div>
    <div class="pickupBody">
     <p class="ongoingNote" role="status"></p>
@@ -2333,10 +2360,24 @@ function installParty({receipt,call,orderPrize}){
     <p>E-transfer to <strong>mattdedatha@gmail.com</strong> or any other email you have for me.</p></aside>
     <button class="mainAction" onclick="sheet.close()">Back to menu</button>
     <button id="collected" type="button">Drink collected</button></div></div>`,'ticket pickup');
+  sheet.dataset.slot=slot;
   sheet.querySelector('strong').textContent=active.number;
   $('orderState').textContent=active.status+(failed?' · Reconnecting…':'');
   $('orderGuest').textContent=active.guest;
   $('orderItems').textContent=summary(active.items);
+  if(active.status==='Cancelled'){
+   sheet.querySelector('.ongoingNote').textContent='The bartender cancelled this ticket. You can order again.';
+   sheet.querySelector('.tipNote').remove();
+   $('rateTicket').remove();
+   $('collected').remove();
+   const back=sheet.querySelector('.pickupBody .mainAction');
+   back.onclick=async()=>{
+    const token=active.token;
+    await receiptForTicket(old=>old?.token===token?null:old);
+    if(active?.token===token){active=null;refreshDock();sheet.close()}
+   };
+   return
+  }
   const served=active.status==='Served',ready=active.status==='Ready';
   sheet.classList.toggle('readyTicket',ready);
   alertControls();
@@ -2350,7 +2391,7 @@ function installParty({receipt,call,orderPrize}){
   $('collected').style.display=served?'':'none';
   $('collected').onclick=async()=>{
    const token=active.token;
-   await receipt(old=>old?.token===token?null:old);
+   await receiptForTicket(old=>old?.token===token?null:old);
    active=null;refreshDock();sheet.close()
   }
  }
@@ -2362,7 +2403,7 @@ function installParty({receipt,call,orderPrize}){
   const previous=active,wasFailed=failed;
   let refusal='';
   try{
-   const stored=await receipt(draft?old=>old&&!(previous?.status==='Served'&&previous.token===old.token)?old:draft:null);
+   const stored=await receiptForTicket(draft?old=>old&&!(closedTicket(previous)&&previous.token===old.token)?old:draft:null);
    if(!stored){active=null;failed=false;return}
    const {token}=stored;
    if(active?.token!==token)active=stored;
@@ -2377,51 +2418,64 @@ function installParty({receipt,call,orderPrize}){
    }
    const result=stored.drinks&&manual&&!legacy?await call('submit_event_order',stored):await call('event_receipt',{token});
    if(legacy&&result===null){
-    await receipt(old=>old?.token===token?null:old);
+    await receiptForTicket(old=>old?.token===token?null:old);
     active=null;failed=false;
     if(manual)notice('Please select one drink and confirm your order again.');
     return
    }
    if(!result?.number)throw Error('Unconfirmed');
-   if(!previous?.number||previous.token!==token){
+   if(result.status==='Cancelled'){
+    const remaining=await receipt(list=>(list||[]).filter(t=>t.token!==token),archive);
+    menuReviews.hidden=!remaining.length;
+    sheet.querySelector('.readyFlag[data-slot="'+slot+'"]')?.remove();
+    if(registration)registration.then(reg=>reg?.getNotifications?.({tag:'mattmade-'+result.number}))
+      .then(list=>list?.forEach(n=>n.close())).catch(()=>{});
+   }else if(!previous?.number||previous.token!==token){
     await rememberDrink({token,...result}).catch(()=>{})
    }
    active={token,...result,alerts:stored.alerts,seen:stored.seen};
    failed=false;
    if(stored.drinks){
-    await receipt(old=>old?.token===token?{token}:old);
+    await receiptForTicket(old=>old?.token===token?{token}:old);
     enableAlerts(active,false)
    }
   }catch(error){
    if(['Open ticket','Prize unavailable','Device name mismatch','Choose one drink'].includes(error.message)){
     refusal=error.message==='Prize unavailable'?'That reward is no longer available.':error.message==='Open ticket'?'You have an ongoing ticket. Please wait for it to be served.':'Refresh the menu to check your name and order.';
     const rejected=active?.token;
-    await receipt(old=>old?.token===rejected?null:old);
+    await receiptForTicket(old=>old?.token===rejected?null:old);
     active=null;failed=false
    }else failed=true
   }finally{
    busy=false;
    refreshDock();
-   if(manual&&(!button||button.isConnected&&sheet.open)){
+   if(active?.status==='Cancelled'&&(previous?.token!==active.token||previous?.status!=='Cancelled')){
+    if(sheet.open&&sheet.classList.contains('pourGame')&&!sheet.classList.contains('tasting')){
+     const flag=document.createElement('div');
+     flag.dataset.slot=slot;flag.className='readyFlag';flag.setAttribute('role','status');
+     flag.textContent='Ticket #'+active.number+' cancelled. You can order again.';
+     sheet.prepend(flag)
+    }else showTicket()
+   }else if(manual&&(!button||button.isConnected&&sheet.open)){
     if(refusal)notice(refusal);
     else if(active)showTicket(!!draft&&active.token!==draft.token);
     else notice('Please enable browser storage to keep your ticket safe, then try again.')
-   }else if(sheet.open&&sheet.classList.contains('pickup')&&(previous?.status!==active?.status||wasFailed!==failed)){
+   }else if(ownsSheet()&&sheet.classList.contains('pickup')&&(previous?.status!==active?.status||wasFailed!==failed)){
     if(active)showTicket();else sheet.close()
    }
    if(!failed&&active?.status==='Ready')alertReady();
    if(button?.isConnected){button.disabled=false;button.textContent='Confirm order'}
   }
  }
- window.previewOrder=(reward=null)=>{
+ function preview(reward){
   if(!configured)return notice('Online ordering hasn’t been connected yet. Please order with the bartender.');
-  if(active&&active.status!=='Served')return showTicket(true);
+  if(active&&!closedTicket(active))return showTicket(true);
   const drink=reward||all[current],offset=sheet.scrollTop;
   popup(`<div class="inner"><p class="overline">Review your order</p>
    <h2 id="sheetTitle">${drink.name}</h2>${reward?'<span class="notes">Bar game · One-time prize</span>':notes(drink)}
    <form id="orderForm">
    ${party.nameField('guestName')}
-   <p class="reason">One drink per order. You can order again once your drink is served.</p>
+   <p class="reason">${bonus?'This prize is separate from your regular drink.':'One regular drink at a time. Bonus shots are separate.'}</p>
    ${appleMobile&&!window.navigator.standalone&&!matchMedia('(display-mode: standalone)').matches?'<p class="iosNotice">For lock screen alerts on iPhone or iPad, use Share → Add to Home Screen and order from there.</p>':''}
    <button id="confirmOrder" class="mainAction">Confirm order ${icon('next')}</button>
    <button type="button" id="backToDrink" class="smallLink">${icon('prev')} ${reward?'Back to game':'Back to drink'}</button></form></div>`,'ticket reviewOrder');
@@ -2447,11 +2501,17 @@ function installParty({receipt,call,orderPrize}){
  view.onclick=()=>showTicket();
  if(configured){
   sync();
-  setInterval(()=>{if(!document.hidden&&active&&active.status!=='Served')sync()},4000);
+  setInterval(()=>{if(!document.hidden&&active&&!closedTicket(active))sync()},4000);
   addEventListener('pageshow',()=>sync());
   addEventListener('online',()=>sync());
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
- }else database.catch(()=>{})
+ }
+ return preview
+ }
+ const drinkOrder=manageTicket('current',$('viewTicket'));
+ const prizeOrder=manageTicket('prize',$('viewPrize'));
+ window.previewOrder=(reward=null)=>reward?prizeOrder(reward):drinkOrder(null);
+ database.catch(()=>{})
 })();
 function stepDrink(dir){
  if(browse.length<2)return;

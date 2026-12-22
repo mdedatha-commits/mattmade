@@ -389,19 +389,28 @@
     button.textContent=({Pending:'Start preparing',Preparing:'Mark ready',Ready:'Mark served'})[o.status];
     button.disabled=sending.has(o.number);
     button.onclick=()=>advance(o,button);
-    a.append(button)
+    const cancel=node('button','Cancel','cancelTicket');
+    cancel.disabled=button.disabled;
+    cancel.setAttribute('aria-label','Cancel ticket #'+o.number);
+    cancel.onclick=()=>{
+     if(confirm('Cancel ticket #'+o.number+' for '+o.guest+'? The guest will see the cancellation and can order again.')){
+      advance(o,cancel,true)
+     }
+    };
+    a.append(button,cancel)
    }
    rows.append(a)
   }
  }
- async function advance(o,button){
+ async function advance(o,button,cancelling=false){
   if(sending.has(o.number))return;
   button.disabled=true;
   sending.add(o.number);
   $('problem').textContent='';
   try{
-   const {error}=await db.rpc('advance_event_order',{ticket:o.number,expected:o.status}).abortSignal(AbortSignal.timeout(10000));
-   if(error)throw error
+   const {data,error}=await db.rpc(cancelling?'cancel_event_order':'advance_event_order',{ticket:o.number,expected:o.status}).abortSignal(AbortSignal.timeout(10000));
+   if(error)throw error;
+   if(cancelling&&!data)$('problem').textContent='Ticket changed. Check its current status before cancelling.'
   }catch{$('problem').textContent='Change unconfirmed. Check the latest status before retrying.'}
   finally{sending.delete(o.number);button.disabled=false;reload()}
  }
@@ -417,7 +426,8 @@
    if(status===401||status===403)return logout();
    if(error)throw error;
    if(!loaded)return;
-   if(JSON.stringify(data)!==JSON.stringify(orders)||!lastRead){orders=data;render()}
+   const visible=data.filter(o=>o.status!=='Cancelled');
+   if(JSON.stringify(visible)!==JSON.stringify(orders)||!lastRead){orders=visible;render()}
    else if(summarizing)loadFeedback();
    lastRead=new Date().toLocaleTimeString();
    indicator()

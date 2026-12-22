@@ -127,6 +127,7 @@ body:has(#nightQuiz:not([hidden])){overflow:hidden}
 .ratingAverages{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:6px;margin-bottom:10px;color:#835325}
 .guestNote{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 18px;border-top:1px solid #deceb7;padding:14px 0;overflow-wrap:anywhere}
 .guestNote p{width:100%;white-space:pre-wrap;color:#273f35}
+article[data-status]>button.cancelTicket{min-width:78px;padding:10px 12px;color:#8a3927;background:transparent;border-color:#c4a395}
 </style></head><body>
 <header><b>mattmade</b> Bartender <a href="./">Menu</a><button hidden id="logout">Sign out</button></header>
 <section id="login">
@@ -153,4 +154,4 @@ body:has(#nightQuiz:not([hidden])){overflow:hidden}
 <div class="bookTop"><button id="allRecipes">‹ Recipes</button><span id="bookContext"></span><button id="closeBook" autofocus>Close</button></div>
 <div id="bookContent"></div>
 </dialog>
-<script src="./config.js"></script><script src="./supabase.js"></script><script src="./bar.js?v=10"></script></body></html>
+<script src="./config.js"></script><script src="./supabase.js"></script><script src="./bar.js?v=11"></script></body></html>
