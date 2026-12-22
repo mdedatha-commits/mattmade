@@ -882,15 +882,23 @@ body{isolation:auto}
 .crossTitle h1{font:normal clamp(25px,2.25vw,37px)/1.3 var(--title);letter-spacing:.325em;padding-left:.325em}
 .feel{font:italic 16px/1.3 var(--sans);letter-spacing:.21em;margin:12px 0 0}
 .crossTitle+.feel{margin:clamp(20px,3.3vh,35px) 0 12px}
-#plane{position:relative;width:100%;height:clamp(385px,44vh,640px)}
-#graph{margin:0;display:block;position:absolute;inset:0}
+#plane{position:relative;width:100%;height:clamp(490px,56vh,640px)}
+@media(min-width:741px){#atlas{max-width:clamp(690px,84vh,950px)}}
+#graph{margin:0;display:block;position:absolute;inset:0;container-type:size}
+/* Keep the reference coordinates. Move the tap rectangles apart, leaving the dots in place. */
+#graph .mark{line-height:1;height:44px;min-height:44px;margin-top:var(--shift,0px)}
+#graph .mark>*{position:relative;top:calc(-1 * var(--shift,0px))}
+#pin4{--shift:min(0px,2.675cqh - 22.25px)}
+#pin2{--shift:max(0px,22.25px - 2.675cqh)}
+#pin3{--shift:min(0px,3.535cqh - 22.25px)}
+#pin0{--shift:max(0px,22.25px - 3.535cqh)}
 #plane:before,#plane:after{content:"";position:absolute;background:#b2935d;opacity:.84;pointer-events:none}
 #plane:before{width:1px;height:100%;top:0;left:50.16%}
 #plane:after{width:100%;height:1px;top:49%;left:0}
 .strengthLine,.strengthTitle{letter-spacing:.2em;font-size:15px}
 .strengthLine{margin:clamp(16px,2.4vh,30px) 1.4% 0}
 .strengthTitle{margin-top:4px;letter-spacing:.28em}
-.mark{--dot:12px;position:absolute;display:flex;align-items:center;align-content:center;min-height:44px;left:var(--x);top:var(--y);transform:translate(calc(var(--dot) * -.5),-50%);white-space:nowrap;gap:10px;font:normal clamp(20px,1.84vw,30px)/1.2 var(--title);color:#191710;letter-spacing:-.035em;z-index:1}
+.mark{--dot:12px;position:absolute;display:flex;align-items:center;align-content:center;min-height:44px;left:var(--x);top:var(--y);transform:translate(calc(var(--dot) * -.5),-50%);white-space:nowrap;gap:10px;font:normal clamp(20px,1.84vw,26px)/1.2 var(--title);color:#191710;letter-spacing:-.035em;z-index:1}
 .mark .name{text-shadow:-2px 0 2px #f1e6d9,2px 0 2px #f1e6d9,0 -2px 2px #f1e6d9,0 2px 2px #f1e6d9;transition:color .3s}
 .gold{display:block;width:var(--dot);height:var(--dot);flex:none;box-shadow:0 0 0 2px #f2e8d6,0 1px 4px #8c601c6b;border-radius:50%;border:1px solid #b28437;background:#d3a04b radial-gradient(ellipse at 35% 10%,#f3d48c 0,#d6a848 46%,#ad782c 98%);position:relative;transition:box-shadow .3s}
 .mark:hover .name,.mark.located .name,.mark:focus-visible .name{color:#863825}
@@ -948,7 +956,7 @@ html.locked{overflow:hidden;overscroll-behavior:none}
 }
 @media(max-width:740px){
  #atlas{padding-top:24px}
- #plane{height:clamp(365px,46vh,510px);height:clamp(365px,46svh,510px)}
+ #plane{height:clamp(380px,98vw,490px)}
  .crossTitle h1{font-size:clamp(18px,4.45vw,26px);letter-spacing:.255em}
  .crossTitle+.feel{margin:22px 0 8px}
  .feel{margin:8px 0 0;font-size:12px;letter-spacing:.16em}
@@ -961,11 +969,6 @@ html.locked{overflow:hidden;overscroll-behavior:none}
  #sheet .frame{touch-action:pan-y}
  #sheet .traverse{gap:9px}
  .mark{font-size:clamp(16px,3.35vw,19px)}
- #pin3{--x:65%!important}
- #pin4{--y:32%!important}
- #pin2{--y:42%!important}
- #pin0{--y:80%!important}
- #pin3{--y:69.5%!important}
 
  .mark{--dot:9px;gap:6px}
  #profiles{font-size:14px}
@@ -973,11 +976,7 @@ html.locked{overflow:hidden;overscroll-behavior:none}
 }
 @media(max-width:470px){
  .mark{font-size:clamp(15px,4.4vw,19px);letter-spacing:-.04em}
- #pin3{--x:61%!important}
- #pin4{--x:16%!important}
- #pin1{--x:10%!important}
 
- #pin0{--x:33%!important}
  .crossTitle h1{font-size:clamp(16px,4.6vw,21px)}
  .crossTitle{gap:10px}
  .brand .holidayMark{width:32px}
@@ -992,14 +991,11 @@ html.locked{overflow:hidden;overscroll-behavior:none}
  #savedOnly{min-width:32px}
  .mark{font-size:14.8px}
  .feel,.strengthTitle,.strengthLine{font-size:11px}
- #pin3{--x:59%!important}
- #pin2{--x:49%!important}
  #profiles{font-size:13px}
  .tab{font-size:13px}
 }
 @media(max-height:730px) and (max-width:740px){
  #atlas{padding-top:16px}.crossTitle+.feel{margin-top:14px}
- #plane{height:365px}
  .strengthLine{margin-top:11px}
  .guide{margin-top:15px}
 }
@@ -1011,13 +1007,12 @@ html.locked{overflow:hidden;overscroll-behavior:none}
 }
 @media(max-width:470px){
  .mark{font-size:clamp(14.5px,4.18vw,19px)}
- #pin1{--x:15%!important}#pin4{--x:21%!important}
- #pin0{--x:41%!important}
- #pin3{--x:66%!important}
 }
 @media(max-width:355px){
- #pin3{--x:63%!important}
  .mark{font-size:14.3px}
+}
+@media(max-width:510px){
+ #pin3{flex-direction:row-reverse;transform:translate(calc(-100% + var(--dot) * .5),-50%)}
 }
 #drinks .medallion{overflow:visible}
 #drinks .medallion:before{display:none}
@@ -1301,7 +1296,6 @@ html{scroll-padding-bottom:var(--ticket-space,0px)}
  header.pinned nav:before{content:'';position:absolute;inset:0 -9px;top:calc(-1 * env(safe-area-inset-top));background:#f2e8d9;z-index:-1}
  header nav{position:relative;isolation:isolate}
  header .tab,#graph .mark,#narrow,footer .smallLink,#sheet .smallLink,#sheet .mainAction,.pair button,#flavour{min-width:44px;min-height:44px}
- #plane{min-height:450px}
  #tastes{top:calc(45px + env(safe-area-inset-top))}
  #bell{min-width:44px;margin-inline:-6px}
  #savedOnly,#sheet>.close,#sheet>.heart,#sheet .traverse button{min-width:44px;min-height:44px}
@@ -1318,7 +1312,10 @@ html{scroll-padding-bottom:var(--ticket-space,0px)}
 #sheet.detail.leaving>*{pointer-events:none}
 @media(max-width:799px) and (orientation:portrait){
  /* Keep the paper from showing through the moving photo edge. */
- #sheet.detail:has(>.frame>img){background:linear-gradient(transparent 2px,#f6ecdf 2px)}
+ #sheet.detail:has(>.frame>img){
+  background:linear-gradient(#f6ecdf,#f6ecdf) center 2px / calc(100% - 4px) 100% no-repeat
+ }
+ #sheet.detail>.frame:has(>img)~.inner{background:#f6ecdf}
 }
 /* Give drink details breathing room without resizing other dialogs. */
 #sheet.detail[open]{
@@ -2733,7 +2730,7 @@ function spaceRule(){
  for(const name of $('graph').querySelectorAll('.name')){
   const rect=name.getBoundingClientRect();
   if(rect.left>mid+3||rect.right<mid-3)continue;
-  const center=name.parentElement.offsetTop;
+  const center=parseFloat(getComputedStyle(name.parentElement).top);
   const top=center-rect.height/2-4,bottom=center+rect.height/2+4;
   stops.push('#000 '+(top-2)+'px','transparent '+top+'px','transparent '+bottom+'px','#000 '+(bottom+2)+'px')
  }
