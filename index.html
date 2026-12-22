@@ -1311,6 +1311,11 @@ html{scroll-padding-bottom:var(--ticket-space,0px)}
  #ticketDock button{justify-content:space-between;gap:8px;padding-inline:16px;font-size:14px}
  #ticketDock button em{font:italic 16px/1.25 var(--title)}
 }
+/* Fade the backdrop in step with the drink, including interrupted opens. */
+.animate #sheet.detail[open]::backdrop{transition:opacity 240ms ease-out}
+@starting-style{.animate #sheet.detail[open]::backdrop{opacity:0}}
+.animate #sheet.detail.leaving[open]::backdrop{opacity:0;transition-duration:190ms}
+#sheet.detail.leaving>*{pointer-events:none}
 /* Give drink details breathing room without resizing other dialogs. */
 #sheet.detail[open]{
  max-width:min(88vw,840px);
@@ -1714,8 +1719,42 @@ function revealPanel(target,offset=0){
 }
 let originButton=null,returnY=0;
 const nativeModal=typeof sheet.showModal==='function';
+let detailMotion=null;
+function stopDetailMotion(){
+ detailMotion?.cancel();
+ detailMotion=null;
+ sheet.classList.remove('leaving')
+}
+function enterDetail(){
+ if(!motionEnabled()||!sheet.animate)return;
+ const lift=innerWidth<=740?48:22;
+ detailMotion=sheet.animate([
+  {opacity:0,transform:'translateY('+lift+'px) scale(.945)'},
+  {opacity:1,offset:.55},
+  {opacity:1,transform:'translateY(0) scale(1)'}
+ ],{duration:360,easing:'cubic-bezier(.2,.78,.2,1)'});
+ sheet.querySelector('.inner').animate([
+  {transform:'translateY(9px)',opacity:.4},{transform:'none',opacity:1}
+ ],{duration:280,delay:65,fill:'backwards',easing:'ease-out'})
+}
+function dismissPanel(down=false,after){
+ const finish=()=>{sheet.close();after?.()};
+ if(!sheet.classList.contains('detail')||!motionEnabled()||!sheet.animate)return finish();
+ if(!sheet.open||sheet.classList.contains('leaving'))return;
+ const style=getComputedStyle(sheet);
+ const start={transform:style.transform,opacity:style.opacity};
+ stopDetailMotion();
+ if(sheetFrame)sheetFrame();
+ sheet.classList.add('leaving');
+ const drop=down?90:innerWidth<=740?34:16;
+ const exit=detailMotion=sheet.animate([
+  start,{transform:'translateY('+drop+'px) scale(.96)',opacity:0}
+ ],{duration:205,easing:'cubic-bezier(.35,0,.65,1)',fill:'forwards'});
+ exit.onfinish=()=>{if(detailMotion===exit)finish()}
+}
 function release(){
  if(sheet.open)return;
+ stopDetailMotion();
  if(sheetFrame)sheetFrame();sheet.style.transform='';
  document.documentElement.classList.remove('locked');
  $('scrim').hidden=true;
@@ -1728,15 +1767,16 @@ function release(){
 if(!nativeModal){
  sheet.setAttribute('role','dialog');
  sheet.close=()=>{sheet.removeAttribute('open');sheet.open=false;release()};
- $('scrim').onclick=()=>sheet.close()
+ $('scrim').onclick=()=>dismissPanel()
 }
 function popup(html,mode=''){
+ stopDetailMotion();
  cancelTravel();
  const opening=!sheet.open;
  if(opening){returnY=scrollY;originButton=document.activeElement}
  delete sheet.dataset.slot;
  sheet.className=mode;
- sheet.innerHTML='<button class="close circle" aria-label="Close" onclick="sheet.close()">'+icon('close')+'</button>'+html;
+ sheet.innerHTML='<button class="close circle" aria-label="Close" onclick="dismissPanel()">'+icon('close')+'</button>'+html;
  if(opening){
   if(nativeModal)sheet.showModal();
   else{sheet.setAttribute('open','');sheet.open=true;$('scrim').hidden=false}
@@ -1745,15 +1785,16 @@ function popup(html,mode=''){
  }
  sheet.scrollTop=0;
  const title=sheet.querySelector('h2');title.setAttribute('tabindex','-1');title.focus({preventScroll:true});
- revealPanel(opening?sheet:sheet.querySelector('.inner'),opening?0:16)
+ if(opening&&mode==='detail')enterDetail();
+ else revealPanel(opening?sheet:sheet.querySelector('.inner'),opening?0:16)
 }
 if(nativeModal){
  const dismiss=sheet.close.bind(sheet);
  sheet.close=()=>{if(sheet.open){dismiss();release()}};
- sheet.oncancel=e=>{e.preventDefault();sheet.close()};
+ sheet.oncancel=e=>{e.preventDefault();dismissPanel()};
  sheet.onclose=()=>{if(!sheet.open&&document.documentElement.classList.contains('locked'))release()}
-}else addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.open)sheet.close()});
-sheet.addEventListener('click',e=>{if(e.target===sheet){const b=sheet.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)sheet.close()}});
+}else addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.open)dismissPanel()});
+sheet.addEventListener('click',e=>{if(e.target===sheet){const b=sheet.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dismissPanel()}});
 
 
 let fromMap=false,current=0,swipe=null,browse=[],fromMatch=false;
@@ -2661,7 +2702,7 @@ sheet.addEventListener('touchend',e=>{
  if(!swipe||!sheet.classList.contains('detail'))return;
  const dx=e.changedTouches[0].clientX-swipe.clientX,dy=e.changedTouches[0].clientY-swipe.clientY;
  swipe=null;
- if(pull&&sheet.scrollTop<=1&&dy>85&&dy>Math.abs(dx)*1.7){sheet.close();return}
+ if(pull&&sheet.scrollTop<=1&&dy>85&&dy>Math.abs(dx)*1.7){dismissPanel(true);return}
  if(Math.abs(dx)>56&&Math.abs(dx)>Math.abs(dy)*1.7)stepDrink(dx<0?1:-1)
 },{passive:true});
 
@@ -2717,7 +2758,9 @@ function openFilters(){
 }
 function home(){resetMenu();jump('top')}
 function locate(i){
- sheet.close();
+ dismissPanel(false,()=>focusDrink(i))
+}
+function focusDrink(i){
  if(i>=drinks.length){jump('highs');return}
  jump('top',true,()=>{
   const el=$('pin'+i);el.focus({preventScroll:true});
@@ -2736,7 +2779,7 @@ sheet.addEventListener('touchend',ev=>{
  const pt=ev.changedTouches[0];
  if(Math.hypot(first.clientX-pt.clientX,first.clientY-pt.clientY)>10)return;
  if(ev.cancelable)ev.preventDefault();
- sheet.close()
+ dismissPanel()
 },{passive:false});
 
 const questions=[
