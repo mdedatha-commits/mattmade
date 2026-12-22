@@ -1316,6 +1316,10 @@ html{scroll-padding-bottom:var(--ticket-space,0px)}
 @starting-style{.animate #sheet.detail[open]::backdrop{opacity:0}}
 .animate #sheet.detail.leaving[open]::backdrop{opacity:0;transition-duration:190ms}
 #sheet.detail.leaving>*{pointer-events:none}
+@media(max-width:799px) and (orientation:portrait){
+ /* Keep the paper from showing through the moving photo edge. */
+ #sheet.detail:has(>.frame>img){background:linear-gradient(transparent 2px,#f6ecdf 2px)}
+}
 /* Give drink details breathing room without resizing other dialogs. */
 #sheet.detail[open]{
  max-width:min(88vw,840px);
